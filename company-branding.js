@@ -43,6 +43,14 @@
  .it-brand-dialog .it-dialog-feedback{min-height:18px;overflow-wrap:anywhere}.it-brand-dialog button:disabled{opacity:.5;cursor:not-allowed}
  @media(max-width:760px){.topbar .it-company-logo{width:36px;height:36px;font-size:14px}.topbar .it-company-name{font-size:clamp(15px,4.3vw,20px)}.topbar .it-company-identity{gap:8px}#app .it-dashboard-tools{padding:12px;gap:10px}#app .it-dashboard-actions{width:100%}#app .it-dashboard-actions .btn{flex:1;justify-content:center;white-space:normal}body.it-company-connected .topbar .top-new.it-on-other-page{display:none!important}}
 
+ #app .it-dashboard-fusion{min-width:0;margin:0 0 18px;border:1px solid #315575;border-radius:18px;background:radial-gradient(ellipse at 95% 0%,#214b783b,transparent 62%),linear-gradient(135deg,#142c49,#0c1c31 78%);box-shadow:0 10px 30px #02091435;overflow:hidden}
+ #app .it-dashboard-fusion>.it-dashboard-tools{margin:0;padding:18px 24px;border:0;border-bottom:1px solid #547a9e38;border-radius:0;background:transparent;box-shadow:none;gap:16px}
+ #app .it-dashboard-fusion>.hero{margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:22px 24px 26px;min-width:0}
+ #app .it-dashboard-fusion>.hero::before,#app .it-dashboard-fusion>.hero::after{display:none}
+ #app .it-dashboard-fusion .it-company-logo{width:48px;height:48px;border-color:#597b9f;background:#0a192c}
+ #app .it-dashboard-fusion .it-dashboard-date{color:#c0d5eb;font-size:13px}
+ @media(max-width:760px){#app .it-dashboard-fusion{border-radius:14px}#app .it-dashboard-fusion>.it-dashboard-tools{padding:14px;gap:12px}#app .it-dashboard-fusion>.hero{padding:17px 14px 20px}#app .it-dashboard-fusion .it-company-logo{width:40px;height:40px}#app .it-dashboard-fusion .it-dashboard-actions{gap:7px}#app .it-dashboard-fusion .it-dashboard-actions .it-dashboard-date{flex:0 0 auto}#app .it-dashboard-fusion .it-dashboard-actions .btn{flex:1 1 auto;min-width:0}}
+
  `;
  document.head.append(style);
  function decorate(){
@@ -83,7 +91,12 @@
   if(topNew){const newOrder=topNew.cloneNode(true);newOrder.removeAttribute('id');actions.append(newOrder);}
   const dashboardIdentity=identity?.cloneNode(true);
   if(dashboardIdentity){mark(dashboardIdentity.querySelector('.it-company-logo'),currentLogo(),companyName());tools.append(dashboardIdentity);}
-  tools.append(actions);previous.replaceWith(tools);
+  tools.append(actions);
+  const hero=app.querySelector('.hero');
+  if(hero&&!previous.contains(hero)&&!hero.contains(previous)){
+   const fusion=document.createElement('section');fusion.className='it-dashboard-fusion';fusion.setAttribute('aria-label','Visão geral da empresa');
+   previous.replaceWith(fusion);fusion.append(tools,hero);
+  }else previous.replaceWith(tools);
  }
  const previousRender=render;
  render=function(...args){const result=previousRender(...args);decorate();return result;};
