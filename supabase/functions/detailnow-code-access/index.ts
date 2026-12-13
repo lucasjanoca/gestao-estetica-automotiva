@@ -26,6 +26,18 @@ Deno.serve(async(req:Request)=>{
  try{
   if(action==="login"){
    if(!validCode(body.code)||typeof body.password!=="string"||Array.from(body.password).length>100)return deny("Usuário ou senha inválidos.",401);
+   const token=body.turnstileToken;
+   if(typeof token!=="string"||!token||token.length>2048)return deny("Confirme a verificação de segurança.",403);
+   try{
+    const {data:turnstileSecret,error:secretError}=await admin.rpc("detailnow_turnstile_secret");
+    if(secretError||typeof turnstileSecret!=="string"||!turnstileSecret)return deny("Verificação indisponível. Tente novamente.",503);
+    const check=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{
+     method:"POST",body:new URLSearchParams({secret:turnstileSecret,response:token}),signal:AbortSignal.timeout(8000)
+    });
+    if(!check.ok)return deny("Verificação indisponível. Tente novamente.",503);
+    const verified=await check.json();
+    if(verified.success!==true||verified.action!=="detailnow_login"||verified.hostname!==new URL(origin).hostname)return deny("Verificação de segurança inválida. Tente novamente.",403);
+   }catch{return deny("Verificação indisponível. Tente novamente.",503);}
    const {data,error}=await admin.rpc("detailnow_code_login",{p_code:body.code,p_password:body.password});
    if(error)return deny("Não foi possível entrar. Tente novamente.",503);
    return response(data,data?.ok?200:401);
