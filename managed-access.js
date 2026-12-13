@@ -111,7 +111,7 @@
   }
   const pw=panel.querySelector('#cloudPassword');
   if(pw&&managed?.pending){
-   const password=pw.elements.password;const label=password.closest('label');if(label)label.firstChild.textContent='Escolha sua senha';password.minLength=6;password.maxLength=100;password.placeholder='6 a 100 caracteres';
+   const password=pw.elements.password;const label=password.closest('label');if(label)label.firstChild.textContent='Escolha sua senha';password.minLength=6;password.maxLength=100;password.placeholder='Pelo menos 6 caracteres';
    const confirmLabel=document.createElement('label');confirmLabel.textContent='Confirme sua senha';const confirmInput=document.createElement('input');confirmInput.type='password';confirmInput.name='confirmPassword';confirmInput.required=true;confirmInput.autocomplete='new-password';confirmInput.minLength=6;confirmInput.maxLength=100;confirmLabel.append(confirmInput);pw.querySelector('button[type="submit"]').before(confirmLabel);showPassword(password);showPassword(confirmInput);
    const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-outline';cancel.dataset.cloudAction='logout';cancel.textContent='Sair';pw.append(cancel);
   }
@@ -136,7 +136,7 @@
   if(logging||!form.reportValidity())return;
   const password=form.elements.password.value;
   if(password!==form.elements.confirmPassword?.value){this.show('As senhas precisam ser iguais.');return;}
-  if(Array.from(password).length<6||Array.from(password).length>100){this.show('A senha deve ter de 6 a 100 caracteres.');return;}
+  if(Array.from(password).length<6||Array.from(password).length>100){this.show(Array.from(password).length<6?'Escolha uma senha com pelo menos 6 caracteres.':'A senha pode ter até 100 caracteres.');return;}
   logging=true;this.lock('Protegendo sua conta…');
   try{
    const result=await call('change_password',{token:managed.token,args:{password}});
