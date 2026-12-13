@@ -3,7 +3,7 @@
 (() => {
  'use strict';
  const sessionKey='infotech-detailnow-code-session-v1';
- let managed=null, legacyClient=null, checking=false, logging=false;
+ let managed=null, legacyClient=null, checking=false, logging=false, askPassword=false, lastID='';
  const root=()=>document.getElementById('authRoot');
  const endpoint=window.DETAILNOW_CONFIG.supabaseUrl+'/functions/v1/detailnow-code-access';
  const key=window.DETAILNOW_CONFIG.supabasePublishableKey;
@@ -42,7 +42,7 @@
     async signOut(){
      try{if(managed?.token)await call('logout',{token:managed.token});}
      catch(error){if(error.status!==401&&error.status!==403)return {error};}
-     managed=null;remember('');CLOUD.client=legacyClient;CLOUD.recovery=false;
+     managed=null;remember('');CLOUD.client=legacyClient;CLOUD.recovery=false;askPassword=false;lastID='';
      return {error:null};
     }
    }
@@ -59,7 +59,7 @@
   managed=null;remember('');CLOUD.client=ensureLegacy();CLOUD.user=null;CLOUD.active=false;CLOUD.workspace=null;CLOUD.workspaces=[];CLOUD.roleByWorkspace={};CLOUD.recovery=false;CLOUD.resetMode=false;CLOUD.blocked=false;CLOUD.pendingCount=0;db=emptyData();page='dashboard';q='';filter='all';closeModal();CLOUD.refreshUI();render();CLOUD.unlock();CLOUD.show(message||'Entre novamente.');
  }
  async function activate(session,token){
-  managed={...session,token:session.token||token};remember(managed.token);
+  managed={...session,token:session.token||token};remember(managed.token);askPassword=false;lastID='';
   CLOUD.client=adapter();CLOUD.user={id:managed.user_id,email:managed.login_code};CLOUD.isPlatformAdmin=false;
   CLOUD.active=false;CLOUD.workspace=null;CLOUD.workspaces=[];CLOUD.roleByWorkspace={};CLOUD.recovery=!!managed.pending;CLOUD.resetMode=false;CLOUD.blocked=false;db=emptyData();
   CLOUD.refreshUI();render();
@@ -103,14 +103,16 @@
    panel.querySelectorAll('.google-divider,[data-cloud-action="google"],[data-cloud-action="forgot"],.auth-help,.it-login-help').forEach(el=>el.remove());
    const help=document.createElement('a');help.href='https://www.instagram.com/infotech.io/';help.target='_blank';help.rel='noopener noreferrer';help.className='link-button it-login-help';help.textContent='Esqueci minha senha';login.after(help);
    const password=login.elements.password;const passwordLabel=password.closest('label');showPassword(password);
-   const sync=()=>{const activation=!!activationParts(field.value);password.required=false;if(passwordLabel)passwordLabel.style.display=activation?'none':'';if(activation)password.value='';};
-   field.addEventListener('input',sync);sync();
-   field.placeholder='ID do usuário ou ID de ativação';
+   password.minLength=6;password.maxLength=100;
+   field.value=lastID;
+   const sync=()=>{const activation=!!activationParts(field.value);const needs=askPassword&&!activation;password.required=needs;if(passwordLabel)passwordLabel.style.display=needs?'':'none';if(!needs)password.value='';};
+   field.addEventListener('input',()=>{if(field.value.trim()!==lastID){askPassword=false;lastID=field.value.trim();}sync();});sync();
+   field.placeholder='Digite seu ID';
   }
   const pw=panel.querySelector('#cloudPassword');
   if(pw&&managed?.pending){
-   const password=pw.elements.password;const label=password.closest('label');if(label)label.firstChild.textContent='Escolha sua senha';password.minLength=12;password.maxLength=72;password.placeholder='Mínimo de 12 caracteres';
-   const confirmLabel=document.createElement('label');confirmLabel.textContent='Confirme sua senha';const confirmInput=document.createElement('input');confirmInput.type='password';confirmInput.name='confirmPassword';confirmInput.required=true;confirmInput.autocomplete='new-password';confirmInput.minLength=12;confirmInput.maxLength=72;confirmLabel.append(confirmInput);pw.querySelector('button[type="submit"]').before(confirmLabel);showPassword(password);showPassword(confirmInput);
+   const password=pw.elements.password;const label=password.closest('label');if(label)label.firstChild.textContent='Escolha sua senha';password.minLength=6;password.maxLength=100;password.placeholder='6 a 100 caracteres';
+   const confirmLabel=document.createElement('label');confirmLabel.textContent='Confirme sua senha';const confirmInput=document.createElement('input');confirmInput.type='password';confirmInput.name='confirmPassword';confirmInput.required=true;confirmInput.autocomplete='new-password';confirmInput.minLength=6;confirmInput.maxLength=100;confirmLabel.append(confirmInput);pw.querySelector('button[type="submit"]').before(confirmLabel);showPassword(password);showPassword(confirmInput);
    const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-outline';cancel.dataset.cloudAction='logout';cancel.textContent='Sair';pw.append(cancel);
   }
  };
@@ -119,12 +121,13 @@
   if(logging||!form.reportValidity())return;
   const input=form.elements.email.value.trim();const activation=activationParts(input);const code=activation?activation[1].toLowerCase():input.toLowerCase(),password=activation?activation[2].toLowerCase():form.elements.password.value;
   // Compatibility for existing accounts: the same ID field also accepts their old email.
-  if(code.includes('@')){this.client=ensureLegacy();return oldLogin(form);}
+  if(code.includes('@')){lastID=input;if(!password){askPassword=true;this.show();return;}this.client=ensureLegacy();return oldLogin(form);}
   if(!/^[a-z0-9][a-z0-9-]{2,47}$/.test(code)){this.show('Informe um usuário válido.');return;}
-  if(!activation&&!password){this.show('Informe sua senha ou use o ID de ativação recebido da InfoTech.io.');return;}
+  lastID=input;
+  // The server only accepts empty passwords for unclaimed, high-entropy IDs.
   logging=true;this.lock('Validando seu acesso…');
   try{const session=await call('login',{code,password});if(activation&&!session.pending){try{await call('logout',{token:session.token});}catch(_){}throw Error('Este ID de ativação não está mais válido. Entre com seu usuário e sua senha.');}await activate(session,session.token);}
-  catch(error){this.show(error.message||'Falha no acesso.');}
+  catch(error){if(!activation&&!password&&error.status===401){askPassword=true;lastID=input;this.show('Informe sua senha para entrar.');root()?.querySelector('#cloudLogin input[name="password"]')?.focus();}else this.show(error.message||'Falha no acesso.');}
   finally{logging=false;this.unlock();}
  };
  const oldChange=CLOUD.changePassword.bind(CLOUD);
@@ -133,7 +136,7 @@
   if(logging||!form.reportValidity())return;
   const password=form.elements.password.value;
   if(password!==form.elements.confirmPassword?.value){this.show('As senhas precisam ser iguais.');return;}
-  if(new TextEncoder().encode(password).length>72){this.show('A senha deve ter no máximo 72 bytes.');return;}
+  if(Array.from(password).length<6||Array.from(password).length>100){this.show('A senha deve ter de 6 a 100 caracteres.');return;}
   logging=true;this.lock('Protegendo sua conta…');
   try{
    const result=await call('change_password',{token:managed.token,args:{password}});
