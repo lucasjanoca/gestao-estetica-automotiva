@@ -1,0 +1,29 @@
+name: Managed login security smoke check
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/login-security.yml','human-check.js','managed-access.js','supabase/functions/detailnow-code-access/index.ts']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check deployed frontend and reject unauthenticated requests without real accounts
+        run: |
+          set -eu
+          base=https://lucasjanoca.github.io/gestao-estetica-automotiva
+          curl -fsSL --max-time 20 "$base/?audit=turnstile-v1" -o /tmp/audit.html
+          grep -q 'human-check.js?v=1' /tmp/audit.html
+          curl -fsSL --max-time 20 "$base/managed-access.js?audit=turnstile-v1" -o /tmp/audit.js
+          grep -q 'await window.DetailnowHumanCheck(form)' /tmp/audit.js
+          endpoint=https://yncspxfsvlqdnodlsosb.supabase.co/functions/v1/detailnow-code-access
+          status=$(curl -sS --max-time 20 -o /tmp/audit-response.json -w '%{http_code}' -H 'Origin: https://lucasjanoca.github.io' -H 'Content-Type: application/json' --data '{"action":"login","code":"audit-test-nonexistent","password":""}' "$endpoint")
+          test "$status" = 403
+          python3 -c 'import json; assert json.load(open("/tmp/audit-response.json"))["error"]=="Confirme a verificação de segurança."'
+          status=$(curl -sS --max-time 20 -o /tmp/audit-response.json -w '%{http_code}' -H 'Origin: https://lucasjanoca.github.io' -H 'Content-Type: application/json' --data '{"action":"login","code":"audit-test-nonexistent","password":"","turnstileToken":"invalid-audit-token"}' "$endpoint")
+          test "$status" = 403
+          python3 -c 'import json; assert "Verificação de segurança inválida" in json.load(open("/tmp/audit-response.json"))["error"]'
+          echo 'Production frontend confirmed; both missing and invalid tokens rejected'
