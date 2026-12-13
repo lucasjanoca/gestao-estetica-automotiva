@@ -26,9 +26,9 @@
   const legend='<div class="it-chart-legend"><span><i class="it-chart-dot"></i> Recebimentos</span><span><i class="it-chart-dot expense"></i> Despesas</span></div>';
   const header='<div class="it-chart-header"><div><h3>Movimentação financeira</h3><p class="it-chart-intro">Recebimentos e despesas por dia, no período selecionado.</p></div>'+legend+'</div>';
   const maximum=Math.max(0,...rows.flatMap(r=>[r.income,r.expense]));
-  if(!maximum)return '<section class="it-report-chart" aria-label="Gráfico financeiro">'+header+'<div class="it-chart-empty">Nenhuma movimentação financeira registrada neste período.</div></section>';
-  const magnitude=Math.pow(10,Math.floor(Math.log10(maximum)));
-  const ceiling=Math.ceil(maximum/magnitude)*magnitude;
+  const emptyNote=maximum===0?'<div class="it-chart-empty">Nenhuma movimentação financeira registrada neste período.</div>':'';
+  const magnitude=maximum>0?Math.pow(10,Math.floor(Math.log10(maximum))):1;
+  const ceiling=maximum>0?Math.ceil(maximum/magnitude)*magnitude:1;
   const left=108,right=730,top=18,bottom=210,plotHeight=bottom-top,group=(right-left)/rows.length;
   const barWidth=Math.min(46,group*.27),gap=Math.min(9,group*.06);
   const y=value=>bottom-value/ceiling*plotHeight;
@@ -38,7 +38,7 @@
    bars+='<text x="'+center+'" y="232" text-anchor="middle" fill="#d7e6f6" font-size="12">'+e(human(r.date,{day:'2-digit',month:'2-digit'}))+'</text>';
   }
   const table='<details><summary>Ver valores por dia</summary><table class="it-chart-values"><thead><tr><th>Data</th><th>Recebimentos</th><th>Despesas</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+e(human(r.date,{day:'2-digit',month:'2-digit'}))+'</td><td>'+e(money(r.income))+'</td><td>'+e(money(r.expense))+'</td></tr>').join('')+'</tbody></table></details>';
-  return '<section class="it-report-chart" aria-label="Gráfico financeiro">'+header+'<div class="it-chart-scroll"><svg class="it-chart-svg" viewBox="0 0 750 248" role="img" aria-label="Gráfico de barras de recebimentos e despesas por dia">'+grid+bars+'</svg></div>'+table+'</section>';
+  return '<section class="it-report-chart" aria-label="Gráfico financeiro">'+header+'<div class="it-chart-scroll"><svg class="it-chart-svg" viewBox="0 0 750 248" role="img" aria-label="Gráfico de barras de recebimentos e despesas por dia">'+grid+bars+'</svg></div>'+emptyNote+table+'</section>';
  }
  const oldReports=reportsView;
  reportsView=function(...args){
