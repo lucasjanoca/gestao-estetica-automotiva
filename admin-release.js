@@ -23,20 +23,19 @@
   return data.data;
  }
  function showCredentials(data,title) {
-  if(!data?.login_code||!data?.temporary_password)throw Error('Credenciais não retornadas.');
-  const dialog=document.createElement('dialog');dialog.className='card it-credentials';dialog.setAttribute('aria-label','Credenciais temporárias');
+  if(!data?.login_code)throw Error('ID não retornado.');
+  const dialog=document.createElement('dialog');dialog.className='card it-credentials';dialog.setAttribute('aria-label','ID de acesso');
   const heading=document.createElement('h3');heading.textContent=title;
-  const activationId=data.login_code+'~'+data.temporary_password;
-  const info=document.createElement('p');info.textContent='Compartilhe o ID de ativação em particular. No primeiro acesso, basta informá-lo e clicar em Entrar. Depois a pessoa escolhe e confirma sua senha. Válido por 72 horas.';
+  const activationId=data.login_code;
+  const info=document.createElement('p');info.textContent='Compartilhe este ID em particular. A pessoa informa apenas o ID e cria sua senha. Nos próximos acessos, usa o mesmo ID e a senha escolhida. Primeiro acesso válido por 72 horas.';
   const code=document.createElement('p');const codeLabel=document.createElement('small');codeLabel.textContent='ID do usuário';const codeValue=document.createElement('strong');codeValue.textContent=data.login_code;code.append(codeLabel,codeValue);
-  const pass=document.createElement('p');const passLabel=document.createElement('small');passLabel.textContent='ID de ativação (primeiro acesso)';const passValue=document.createElement('strong');passValue.textContent=activationId;pass.append(passLabel,passValue);
   const note=document.createElement('small');note.setAttribute('role','status');
   const actions=document.createElement('div');actions.className='actions';
-  const copy=document.createElement('button');copy.type='button';copy.className='btn btn-primary';copy.textContent='Copiar ID de ativação';
-  copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(activationId);note.textContent='ID de ativação copiado.';}catch(_){note.textContent='Selecione e copie os dados manualmente.';}});
+  const copy=document.createElement('button');copy.type='button';copy.className='btn btn-primary';copy.textContent='Copiar ID do usuário';
+  copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(activationId);note.textContent='ID copiado.';}catch(_){note.textContent='Selecione e copie os dados manualmente.';}});
   const close=document.createElement('button');close.type='button';close.className='btn';close.textContent='Concluir';close.onclick=()=>{dialog.close();};
-  actions.append(copy,close);dialog.append(heading,info,code,pass,note,actions);document.body.append(dialog);
-  dialog.addEventListener('close',()=>{dialog.remove();data.temporary_password='';location.reload();},{once:true});dialog.showModal();
+  actions.append(copy,close);dialog.append(heading,info,code,note,actions);document.body.append(dialog);
+  dialog.addEventListener('close',()=>{dialog.remove();location.reload();},{once:true});dialog.showModal();
  }
  function normalizeCode(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48);}
  function finish(text) {sessionStorage.setItem('it-admin-notice',text); location.reload();}
@@ -47,7 +46,7 @@
   try {await authorized();await fn();} catch(error){flash(error?.message || 'Não foi possível concluir.',true);}
   finally {working=false;document.querySelectorAll('[data-it-submit],[data-it-action]').forEach(b=>b.disabled=b.dataset.locked==='true');}
  }
- const forms = `<section class="it-access" id="itAccess"><article class="card"><div class="eyebrow">CADASTRO DE EMPRESAS</div><h3>Nova empresa e proprietário</h3><form id="itCompanyForm"><label>Nome do estabelecimento<input name="name" required minlength="2" maxlength="90" placeholder="Ex.: Oliveira Estética Automotiva"></label><label>ID do usuário<input name="code" required minlength="3" maxlength="48" pattern="[a-z0-9][a-z0-9\\-]{2,47}" autocomplete="off" placeholder="oliveira-estetica"></label><button data-it-submit class="btn btn-primary" type="submit">Criar empresa e conta</button></form></article><article class="card"><div class="eyebrow">EQUIPE</div><h3>Cadastrar funcionário</h3><form id="itStaffForm"><label>Estabelecimento<select id="itStaffCompany" name="workspace" required></select></label><label>Nome do funcionário<input name="name" required minlength="2" maxlength="90" autocomplete="off" placeholder="Nome do funcionário"></label><label>ID do usuário<input name="code" required minlength="3" maxlength="48" pattern="[a-z0-9][a-z0-9\\-]{2,47}" autocomplete="off" placeholder="oliveira-joao"></label><button data-it-submit class="btn btn-primary" type="submit">Criar funcionário</button></form></article></section>`;
+ const forms = `<section class="it-access" id="itAccess"><article class="card"><div class="eyebrow">CADASTRO DE EMPRESAS</div><h3>Nova empresa e proprietário</h3><form id="itCompanyForm"><label>Nome do estabelecimento<input name="name" required minlength="2" maxlength="90" placeholder="Ex.: Oliveira Estética Automotiva"></label><label>Nome para o ID<input name="code" required minlength="3" maxlength="48" pattern="[a-z0-9][a-z0-9\\-]{2,47}" autocomplete="off" placeholder="oliveira-estetica"></label><button data-it-submit class="btn btn-primary" type="submit">Criar empresa e conta</button></form></article><article class="card"><div class="eyebrow">EQUIPE</div><h3>Cadastrar funcionário</h3><form id="itStaffForm"><label>Estabelecimento<select id="itStaffCompany" name="workspace" required></select></label><label>Nome do funcionário<input name="name" required minlength="2" maxlength="90" autocomplete="off" placeholder="Nome do funcionário"></label><label>Nome para o ID<input name="code" required minlength="3" maxlength="48" pattern="[a-z0-9][a-z0-9\\-]{2,47}" autocomplete="off" placeholder="oliveira-joao"></label><button data-it-submit class="btn btn-primary" type="submit">Criar funcionário</button></form></article></section>`;
  function install() {
   const first = $('adminApp')?.querySelector('section.section.layout');
   if(first && !$('itAccess')){first.insertAdjacentHTML('beforebegin',forms);first.classList.add('hidden');}
@@ -94,7 +93,7 @@
   const user_id=button.dataset.user,workspace_id=button.dataset.workspace;
   if(!user_id||!workspace_id)throw Error('Conta inválida.');
   if(button.dataset.managed==='true'){
-   if(!confirm('Redefinir a senha desta conta? As sessões atuais serão encerradas.'))return;
+   if(!confirm('Redefinir a senha desta conta? Será gerado um novo ID privado e as sessões atuais serão encerradas.'))return;
    showCredentials(await managed('admin_reset',{user_id,workspace_id}),'Senha redefinida');return;
   }
   const code=prompt('Esta conta usa e-mail. Para migrar apenas o acesso à estética, informe o novo usuário. Os dados e a conta dos demais sistemas serão preservados.',button.dataset.suggested||'');
