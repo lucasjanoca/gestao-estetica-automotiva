@@ -103,7 +103,7 @@
    panel.querySelectorAll('.google-divider,[data-cloud-action="google"],[data-cloud-action="forgot"],.auth-help,.it-login-help').forEach(el=>el.remove());
    const help=document.createElement('a');help.href='https://www.instagram.com/infotech.io/';help.target='_blank';help.rel='noopener noreferrer';help.className='link-button it-login-help';help.textContent='Esqueci minha senha';login.after(help);
    const password=login.elements.password;const passwordLabel=password.closest('label');showPassword(password);
-   const sync=()=>{const activation=!!activationParts(field.value);password.required=!activation;if(passwordLabel)passwordLabel.style.display=activation?'none':'';if(activation)password.value='';};
+   const sync=()=>{const activation=!!activationParts(field.value);password.required=false;if(passwordLabel)passwordLabel.style.display=activation?'none':'';if(activation)password.value='';};
    field.addEventListener('input',sync);sync();
    field.placeholder='ID do usuário ou ID de ativação';
   }
@@ -121,6 +121,7 @@
   // Compatibility for existing accounts: the same ID field also accepts their old email.
   if(code.includes('@')){this.client=ensureLegacy();return oldLogin(form);}
   if(!/^[a-z0-9][a-z0-9-]{2,47}$/.test(code)){this.show('Informe um usuário válido.');return;}
+  if(!activation&&!password){this.show('Informe sua senha ou use o ID de ativação recebido da InfoTech.io.');return;}
   logging=true;this.lock('Validando seu acesso…');
   try{const session=await call('login',{code,password});if(activation&&!session.pending){try{await call('logout',{token:session.token});}catch(_){}throw Error('Este ID de ativação não está mais válido. Entre com seu usuário e sua senha.');}await activate(session,session.token);}
   catch(error){this.show(error.message||'Falha no acesso.');}
