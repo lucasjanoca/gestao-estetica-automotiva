@@ -75,7 +75,7 @@
   const actions=document.createElement('div');actions.className='it-dashboard-actions';
   const logout=document.createElement('button');logout.type='button';logout.className='btn btn-outline';logout.dataset.cloudAction='logout';logout.textContent='Sair';
   actions.append(logout);
-  const newOrder=document.createElement('button');newOrder.type='button';newOrder.className='btn btn-primary';newOrder.dataset.action='new-order';newOrder.textContent='+ Novo atendimento';actions.append(newOrder);
+  if(topNew){const newOrder=topNew.cloneNode(true);newOrder.removeAttribute('id');actions.append(newOrder);}
   tools.append(date,actions);previous.replaceWith(tools);
  }
  const previousRender=render;
