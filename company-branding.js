@@ -60,9 +60,9 @@
  render=function(...args){const result=previousRender(...args);decorate();return result;};
  async function prepareLogo(file){
   if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('Escolha uma imagem PNG, JPG ou WebP de até 10 MB.');
-  const url=URL.createObjectURL(file);
-  try{
-   const img=new Image();img.src=url;await img.decode();
+  const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Não foi possível ler a imagem.'));reader.readAsDataURL(file);});
+  {
+   const img=new Image();img.src=dataUrl;await img.decode();
    if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>25000000)throw Error('A imagem é muito grande.');
    for(const size of [320,256,192,128]){
     const ratio=Math.min(1,size/Math.max(img.naturalWidth,img.naturalHeight));
@@ -73,7 +73,7 @@
     if(logoValid(data))return data;
    }
    throw Error('Não foi possível reduzir a imagem. Tente outra logo.');
-  }finally{URL.revokeObjectURL(url);}
+  }
  }
  function editLogo(){
   if(!owner()||CLOUD.blocked||CLOUD.pendingCount>0||document.querySelector('.it-brand-dialog'))return;
