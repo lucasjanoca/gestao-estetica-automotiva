@@ -3,7 +3,7 @@
 (() => {
  'use strict';
  const sessionKey='infotech-detailnow-code-session-v1';
- let managed=null, legacyClient=null, legacyMode=false, checking=false, logging=false;
+ let managed=null, legacyClient=null, checking=false, logging=false;
  const root=()=>document.getElementById('authRoot');
  const endpoint=window.DETAILNOW_CONFIG.supabaseUrl+'/functions/v1/detailnow-code-access';
  const key=window.DETAILNOW_CONFIG.supabasePublishableKey;
@@ -42,7 +42,7 @@
     async signOut(){
      try{if(managed?.token)await call('logout',{token:managed.token});}
      catch(error){if(error.status!==401&&error.status!==403)return {error};}
-     managed=null;remember('');CLOUD.client=legacyClient;CLOUD.recovery=false;legacyMode=false;
+     managed=null;remember('');CLOUD.client=legacyClient;CLOUD.recovery=false;
      return {error:null};
     }
    }
@@ -79,28 +79,32 @@
   }
   await oldInit();legacyClient=this.client;
  };
+ function showPassword(input){
+  if(!input||input.parentElement?.classList.contains('it-password-field'))return;
+  const wrap=document.createElement('span');wrap.className='it-password-field';input.before(wrap);wrap.append(input);
+  const button=document.createElement('button');button.type='button';button.className='it-password-toggle';button.textContent='Mostrar';button.setAttribute('aria-label','Mostrar senha');button.setAttribute('aria-pressed','false');
+  button.addEventListener('click',()=>{const visible=input.type==='password';input.type=visible?'text':'password';button.textContent=visible?'Ocultar':'Mostrar';button.setAttribute('aria-label',visible?'Ocultar senha':'Mostrar senha');button.setAttribute('aria-pressed',String(visible));});
+  wrap.append(button);
+ }
  const oldShow=CLOUD.show.bind(CLOUD);
  CLOUD.show=function(message=''){
   if(managed?.pending)this.recovery=true;
-  oldShow(message);
+  oldShow(message==='Você saiu da conta com segurança.'?'':message);
   const panel=root()?.querySelector('.auth-panel');
   if(!panel)return;
   const login=panel.querySelector('#cloudLogin');
   if(login){
    const field=login.elements.email;const label=field.closest('label');
-   if(label)label.firstChild.textContent=legacyMode?'E-mail':'Usuário';
-   field.type=legacyMode?'email':'text';field.autocomplete='username';field.placeholder=legacyMode?'voce@empresa.com':'seu-usuario';field.maxLength=legacyMode?254:48;
-   if(!legacyMode){
-    panel.querySelector('.google-divider')?.remove();panel.querySelector('[data-cloud-action="google"]')?.remove();panel.querySelector('[data-cloud-action="forgot"]')?.remove();
-    const help=document.createElement('p');help.className='it-login-help';help.textContent='Esqueceu sua senha? Solicite uma nova à InfoTech.io.';login.after(help);
-   }
-   const alternate=document.createElement('button');alternate.type='button';alternate.className='link-button';alternate.textContent=legacyMode?'Entrar com usuário':'Acesso antigo por e-mail';
-   alternate.addEventListener('click',()=>{legacyMode=!legacyMode;this.show();});panel.append(alternate);
+   if(label)label.firstChild.textContent='ID do usuário';
+   field.type='text';field.autocomplete='username';field.placeholder='Digite seu ID';field.maxLength=254;field.spellcheck=false;field.autocapitalize='none';
+   panel.querySelectorAll('.google-divider,[data-cloud-action="google"],[data-cloud-action="forgot"],.auth-help,.it-login-help').forEach(el=>el.remove());
+   const help=document.createElement('a');help.href='https://www.instagram.com/infotech.io/';help.target='_blank';help.rel='noopener noreferrer';help.className='link-button it-login-help';help.textContent='Esqueci minha senha';login.after(help);
+   showPassword(login.elements.password);
   }
   const pw=panel.querySelector('#cloudPassword');
   if(pw&&managed?.pending){
    const password=pw.elements.password;password.minLength=12;password.maxLength=72;password.placeholder='Mínimo de 12 caracteres';
-   const confirmLabel=document.createElement('label');confirmLabel.textContent='Confirmar nova senha';const confirmInput=document.createElement('input');confirmInput.type='password';confirmInput.name='confirmPassword';confirmInput.required=true;confirmInput.autocomplete='new-password';confirmInput.minLength=12;confirmInput.maxLength=72;confirmLabel.append(confirmInput);pw.querySelector('button[type="submit"]').before(confirmLabel);
+   const confirmLabel=document.createElement('label');confirmLabel.textContent='Confirmar nova senha';const confirmInput=document.createElement('input');confirmInput.type='password';confirmInput.name='confirmPassword';confirmInput.required=true;confirmInput.autocomplete='new-password';confirmInput.minLength=12;confirmInput.maxLength=72;confirmLabel.append(confirmInput);pw.querySelector('button[type="submit"]').before(confirmLabel);showPassword(password);showPassword(confirmInput);
    const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-outline';cancel.dataset.cloudAction='logout';cancel.textContent='Sair';pw.append(cancel);
   }
  };
@@ -108,7 +112,8 @@
  CLOUD.login=async function(form){
   if(logging||!form.reportValidity())return;
   const code=form.elements.email.value.trim().toLowerCase(),password=form.elements.password.value;
-  if(legacyMode){this.client=ensureLegacy();return oldLogin(form);}
+  // Compatibility for existing accounts: the same ID field also accepts their old email.
+  if(code.includes('@')){this.client=ensureLegacy();return oldLogin(form);}
   if(!/^[a-z0-9][a-z0-9-]{2,47}$/.test(code)){this.show('Informe um usuário válido.');return;}
   logging=true;this.lock('Validando seu acesso…');
   try{const session=await call('login',{code,password});await activate(session,session.token);}
@@ -139,5 +144,5 @@
  window.addEventListener('focus',checkSession);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkSession();});
  setInterval(()=>{if(!document.hidden)checkSession();},60000);
- const style=document.createElement('style');style.textContent='.it-login-help{font-size:12px;color:#b5c9df;margin:15px 0 4px;text-align:center}.auth-panel .link-button{margin-top:7px;display:block;text-align:center;width:100%}.auth-panel #cloudPassword label{display:grid;gap:6px}';document.head.append(style);
+ const style=document.createElement('style');style.textContent='.it-password-field{display:flex;align-items:center;position:relative;width:100%}.it-password-field input{width:100%;padding-right:82px!important}.it-password-toggle{position:absolute;right:9px;top:50%;transform:translateY(-50%);background:transparent;border:0;color:#8abfff;padding:7px 6px;font-size:12px;font-weight:700;cursor:pointer}.it-password-toggle:focus-visible{outline:2px solid #8abfff;border-radius:5px}.it-login-help{display:block;text-decoration:none!important} .it-login-help{font-size:12px;color:#b5c9df;margin:15px 0 4px;text-align:center}.auth-panel .link-button{margin-top:7px;display:block;text-align:center;width:100%}.auth-panel #cloudPassword label{display:grid;gap:6px}';document.head.append(style);
 })();
