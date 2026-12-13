@@ -20,18 +20,6 @@
       heading.querySelector('small').textContent='Sistema de gestão para estéticas automotivas';
     }
     useOfficialLogo(root);
-    const login = root.querySelector('#cloudLogin');
-    if(login) {
-      const divider=document.createElement('div');
-      divider.className='google-divider';
-      divider.textContent='ou';
-      const button=document.createElement('button');
-      button.type='button';
-      button.className='btn google-login';
-      button.dataset.cloudAction='google';
-      button.textContent='Entrar com Google';
-      login.after(divider,button);
-    }
     if(this.user) {
       const companyForm=root.querySelector('#cloudCompany');
       if(this.workspaces.length && companyForm) companyForm.remove();
@@ -72,26 +60,6 @@
     }
     return oldCreateCompany(form);
   };
-  CLOUD.loginWithGoogle=async function() {
-    if(!this.client){this.show('Serviço de acesso indisponível. Tente novamente.');return;}
-    try {
-      const {error}=await this.client.auth.signInWithOAuth({
-        provider:'google',
-        options:{redirectTo:location.origin+location.pathname}
-      });
-      if(error)throw error;
-    } catch(error) {
-      this.show('Não foi possível entrar com Google: '+(error?.message||'verifique a configuração do provedor Google no Supabase.'));
-    }
-  };
-  document.addEventListener('click',event=>{
-    const button=event.target.closest('[data-cloud-action="google"]');
-    if(!button)return;
-    event.preventDefault();
-    button.disabled=true;
-    button.textContent='Abrindo Google…';
-    CLOUD.loginWithGoogle();
-  },true);
   const oldRender=render;
   render=function(...args){
     const result=oldRender(...args);
