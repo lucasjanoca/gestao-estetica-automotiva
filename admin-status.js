@@ -61,7 +61,5 @@
    refreshStatus();
    window.addEventListener('focus',refreshStatus);
    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStatus();});
-   const heading=document.querySelector('.intro');
-   if(heading){const button=document.createElement('button');button.type='button';button.className='btn btn-sm btn-quiet';button.textContent='Atualizar status das contas';button.addEventListener('click',refreshStatus);heading.append(button);}
  });
 })();
