@@ -18,7 +18,7 @@
      const owner=members.find(m=>m.workspace_id===company.id&&m.role==='owner'&&m.email===company.owner_email);
      if(company.status==='active'&&!row.querySelector('button[data-next="active"]')){
        const info=managedInfo(owner);const pending=!owner||!owner.confirmed||!owner.active||!!info?.pending;
-       const label=info?.pending?(info.expired?'Senha temporária expirada':'Troca de senha pendente'):pending?'Pendente de confirmação':'Ativa';
+       const label=info?.pending?(info.expired?'Primeiro acesso expirado':'Definição de senha pendente'):pending?'Pendente de confirmação':'Ativa';
        if(badge.textContent!==label)badge.textContent=label;
        badge.classList.toggle('pause',pending);
        badge.classList.toggle('it-confirmation',pending);
@@ -36,7 +36,7 @@
      const company=companies.find(c=>c.id===member.workspace_id);
      const info=managedInfo(member);
      const accessActive=member.active&&company?.status==='active'&&member.confirmed&&!info?.pending;
-     const emailLabel=info?.managed?(info.pending?(info.expired?'Senha expirada':'Troca de senha pendente'):'Senha definida'):member.confirmed?'E-mail confirmado':'Pendente de confirmação';
+     const emailLabel=info?.managed?(info.pending?(info.expired?'Primeiro acesso expirado':'Definição de senha pendente'):'Senha definida'):member.confirmed?'E-mail confirmado':'Pendente de confirmação';
      const accessLabel=accessActive?'Acesso ativo':'Acesso bloqueado';
      if(slot.dataset.email===emailLabel&&slot.dataset.access===accessLabel)return;
      slot.replaceChildren(status(emailLabel,member.confirmed&&!info?.pending?'ok':'wait'),status(accessLabel,accessActive?'ok':'off'));
