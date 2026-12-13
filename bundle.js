@@ -8,6 +8,10 @@
   let source=await unpack(parts.join(''));
   source=source
     .replace('CLOUD.init();','queueMicrotask(()=>CLOUD.init());')
+    .replace('<label>E-mail<input name="email" type="email" autocomplete="email" required placeholder="voce@empresa.com"></label>','<label>ID do usuário<input name="email" type="text" autocomplete="username" required placeholder="Digite seu ID"></label>')
+    .replace('<p class="auth-help">Ao criar a conta, talvez seja necessário confirmar seu e-mail. Os dados de cada empresa são acessíveis apenas por usuários autorizados.</p>','')
+    .replace('<button class="link-button" data-cloud-action="forgot">Esqueci minha senha</button>','<a class="link-button it-login-help" href="https://www.instagram.com/infotech.io/" target="_blank" rel="noopener noreferrer">Esqueci minha senha</a>')
+    .replace("CLOUD.show('Você saiu da conta com segurança.');","CLOUD.show();")
     .replace('<div class="note">Os números seguem os registros lançados. Um serviço não pago entra em <b>“a receber”</b> e só aumenta o caixa quando o pagamento é registrado. O saldo exibido não inclui saldo bancário anterior nem apura lucro contábil.</div>','')
     .replace('<div class="note info-note mt-16">A mensagem ao cliente é apenas preparada no WhatsApp. O envio exige confirmação manual e o telefone precisa estar cadastrado.</div>','')
     .replaceAll('DetailNow by InfoTech.io','InfoTech.io')
