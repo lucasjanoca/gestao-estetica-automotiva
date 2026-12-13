@@ -16,15 +16,19 @@
  };
  const style=document.createElement('style');
  style.textContent=`
- .topbar .it-company-identity{display:flex;align-items:center;gap:11px;min-width:0;flex:1}
- .topbar .it-company-logo,.it-logo-preview{flex-shrink:0;display:grid;place-items:center;overflow:hidden;width:43px;height:43px;border:1px solid #4e7aa9;border-radius:11px;background:#0a192c;color:#eaf5ff;font-size:16px;font-weight:800;letter-spacing:.03em}
+ .topbar .it-company-identity,#app .it-company-identity{display:flex;align-items:center;gap:11px;min-width:0;flex:1}
+ .topbar .it-company-logo,#app .it-company-logo,.it-logo-preview{flex-shrink:0;display:grid;place-items:center;overflow:hidden;width:43px;height:43px;border:1px solid #4e7aa9;border-radius:11px;background:#0a192c;color:#eaf5ff;font-size:16px;font-weight:800;letter-spacing:.03em}
  .it-company-logo img,.it-logo-preview img,.it-sidebar-logo img{width:100%;height:100%;object-fit:contain;display:block;padding:3px}
- .topbar .it-company-copy{min-width:0;flex:1}
- .topbar .it-company-eyebrow{display:block;font-size:10px;font-weight:700;letter-spacing:.09em;color:#a6c8eb;margin-bottom:3px}
- .topbar .it-company-name{font-size:clamp(16px,2.1vw,25px);line-height:1.18;margin:0;color:#f6faff!important;-webkit-text-fill-color:#f6faff!important;background:none!important;opacity:1!important;filter:none!important;font-weight:800;letter-spacing:-.025em;overflow-wrap:anywhere;white-space:normal}
+ .topbar .it-company-copy,#app .it-company-copy{min-width:0;flex:1}
+ .topbar .it-company-eyebrow,#app .it-company-eyebrow{display:block;font-size:10px;font-weight:700;letter-spacing:.09em;color:#a6c8eb;margin-bottom:3px}
+ .topbar .it-company-name,#app .it-company-name{font-size:clamp(16px,2.1vw,25px);line-height:1.18;margin:0;color:#f6faff!important;-webkit-text-fill-color:#f6faff!important;background:none!important;opacity:1!important;filter:none!important;font-weight:800;letter-spacing:-.025em;overflow-wrap:anywhere;white-space:normal}
  body.it-company-connected .topbar .breadcrumbs,body.it-company-connected .topbar #topDate,body.it-company-connected .topbar #cloudButton,body.it-company-connected .topbar .top-new{display:none!important}
  #app .it-dashboard-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:0 0 18px;padding:15px 18px;border:1px solid #315575;border-radius:13px;background:#102137}
- #app .it-dashboard-date{font-size:14px;font-weight:650;color:#d7e7f9}
+ #app .it-dashboard-date{font-size:14px;font-weight:650;color:#d7e7f9;white-space:normal;text-align:right}
+ #app .it-dashboard-actions{margin-left:auto;justify-content:flex-end}
+ body.it-company-dashboard .topbar .it-company-identity{display:none!important}
+ @media(min-width:761px){body.it-company-dashboard .topbar{display:none!important}}
+ @media(max-width:760px){#app .it-dashboard-actions .it-dashboard-date{flex:0 0 auto;font-size:12px;text-align:left}#app .it-dashboard-actions .btn{flex:0 1 auto}#app .it-dashboard-actions{justify-content:flex-start;margin-left:0}#app .it-company-name{font-size:clamp(15px,4.3vw,20px)}}
  #app .it-dashboard-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
  #app .it-dashboard-actions .top-new,#app .it-dashboard-actions #cloudButton{display:inline-flex!important}
  body.it-company-connected .topbar #cloudButton.it-on-other-page,body.it-company-connected .topbar .top-new.it-on-other-page{display:inline-flex!important}
@@ -50,6 +54,7 @@
   const active=!!CLOUD.active;
   const dashboard=active&&page==='dashboard';
   document.body.classList.toggle('it-company-connected',active);
+  document.body.classList.toggle('it-company-dashboard',dashboard);
   const topAccount=topbar?.querySelector('#cloudButton'),topNew=topbar?.querySelector('.top-new');
   topAccount?.classList.toggle('it-on-other-page',active&&!dashboard);
   topNew?.classList.toggle('it-on-other-page',active&&!dashboard);
@@ -74,9 +79,11 @@
   const date=document.createElement('span');date.className='it-dashboard-date';date.textContent=document.getElementById('topDate')?.textContent||new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
   const actions=document.createElement('div');actions.className='it-dashboard-actions';
   const logout=document.createElement('button');logout.type='button';logout.className='btn btn-outline';logout.dataset.cloudAction='logout';logout.textContent='Sair';
-  actions.append(logout);
+  actions.append(date,logout);
   if(topNew){const newOrder=topNew.cloneNode(true);newOrder.removeAttribute('id');actions.append(newOrder);}
-  tools.append(date,actions);previous.replaceWith(tools);
+  const dashboardIdentity=identity?.cloneNode(true);
+  if(dashboardIdentity){mark(dashboardIdentity.querySelector('.it-company-logo'),currentLogo(),companyName());tools.append(dashboardIdentity);}
+  tools.append(actions);previous.replaceWith(tools);
  }
  const previousRender=render;
  render=function(...args){const result=previousRender(...args);decorate();return result;};
