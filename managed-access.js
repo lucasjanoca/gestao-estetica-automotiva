@@ -125,8 +125,8 @@
   if(!/^[a-z0-9][a-z0-9-]{2,47}$/.test(code)){this.show('Informe um usuário válido.');return;}
   lastID=input;
   // The server only accepts empty passwords for unclaimed, high-entropy IDs.
-  logging=true;this.lock('Validando seu acesso…');
-  try{const session=await call('login',{code,password});if(activation&&!session.pending){try{await call('logout',{token:session.token});}catch(_){}throw Error('Este ID de ativação não está mais válido. Entre com seu usuário e sua senha.');}await activate(session,session.token);}
+  logging=true;
+  try{const turnstileToken=await window.DetailnowHumanCheck(form);this.lock('Validando seu acesso…');const session=await call('login',{code,password,turnstileToken});if(activation&&!session.pending){try{await call('logout',{token:session.token});}catch(_){}throw Error('Este ID de ativação não está mais válido. Entre com seu usuário e sua senha.');}await activate(session,session.token);}
   catch(error){if(!activation&&!password&&error.status===401){askPassword=true;lastID=input;this.show('Informe sua senha para entrar.');root()?.querySelector('#cloudLogin input[name="password"]')?.focus();}else this.show(error.message||'Falha no acesso.');}
   finally{logging=false;this.unlock();}
  };
