@@ -1,0 +1,143 @@
+/* InfoTech.io — account access without real email. Existing legacy Auth is preserved.
+   Managed accounts receive an application session, never a shared Supabase Auth token. */
+(() => {
+ 'use strict';
+ const sessionKey='infotech-detailnow-code-session-v1';
+ let managed=null, legacyClient=null, legacyMode=false, checking=false, logging=false;
+ const root=()=>document.getElementById('authRoot');
+ const endpoint=window.DETAILNOW_CONFIG.supabaseUrl+'/functions/v1/detailnow-code-access';
+ const key=window.DETAILNOW_CONFIG.supabasePublishableKey;
+ const readToken=()=>{try{return sessionStorage.getItem(sessionKey)||'';}catch(_){return '';}};
+ const remember=token=>{try{if(token)sessionStorage.setItem(sessionKey,token);else sessionStorage.removeItem(sessionKey);}catch(_){}};
+ async function call(action,fields={}){
+  const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',apikey:key},body:JSON.stringify({action,...fields}),cache:'no-store'});
+  let body;try{body=await response.json();}catch(_){throw Error('Resposta inválida do servidor.');}
+  if(!response.ok||!body?.ok){const error=Error(body?.error||'Não foi possível concluir.');error.status=response.status;throw error;}
+  return action==='login'?body:body.data;
+ }
+ const rpcNames={detailnow_is_platform_admin:'is_admin',detailnow_load_state:'load_state',detailnow_save_state:'save_state',detailnow_team:'team',detailnow_restore_state:'restore_state'};
+ async function wrapped(action,args={}){
+  try{if(!managed?.token)throw Error('Entre novamente.');return {data:await call(action,{token:managed.token,args}),error:null};}
+  catch(error){return {data:null,error};}
+ }
+ function adapter(){
+  return {
+   rpc(name,args={}){return rpcNames[name]?wrapped(rpcNames[name],args):Promise.resolve({data:null,error:Error('Operação não autorizada.')});},
+   from(table){
+    let workspace=null;
+    const q={
+     select(){return q;},order(){return q;},eq(name,value){if(name==='workspace_id')workspace=value;return q;},
+     single(){return run();},then(resolve,reject){return run().then(resolve,reject);}
+    };
+    async function run(){
+     if(table==='detailnow_workspaces')return wrapped('workspaces');
+     if(table==='detailnow_memberships')return wrapped('memberships');
+     if(table==='detailnow_state'&&workspace)return wrapped('load_state',{p_workspace:workspace});
+     return {data:null,error:Error('Tabela não autorizada.')};
+    }
+    return q;
+   },
+   auth:{
+    async getUser(){return {data:{user:managed?{id:managed.user_id,email:managed.login_code}:null},error:null};},
+    async signOut(){
+     try{if(managed?.token)await call('logout',{token:managed.token});}
+     catch(error){if(error.status!==401&&error.status!==403)return {error};}
+     managed=null;remember('');CLOUD.client=legacyClient;CLOUD.recovery=false;legacyMode=false;
+     return {error:null};
+    }
+   }
+  };
+ }
+ function ensureLegacy(){
+  if(!legacyClient&&window.supabase?.createClient){
+   legacyClient=window.supabase.createClient(window.DETAILNOW_CONFIG.supabaseUrl,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+   legacyClient.auth.onAuthStateChange?.(event=>{if(!managed&&event==='PASSWORD_RECOVERY'){CLOUD.recovery=true;CLOUD.show('Escolha uma nova senha.');}});
+  }
+  return legacyClient;
+ }
+ function clearManaged(message){
+  managed=null;remember('');CLOUD.client=ensureLegacy();CLOUD.user=null;CLOUD.active=false;CLOUD.workspace=null;CLOUD.workspaces=[];CLOUD.roleByWorkspace={};CLOUD.recovery=false;CLOUD.resetMode=false;CLOUD.blocked=false;CLOUD.pendingCount=0;db=emptyData();page='dashboard';q='';filter='all';closeModal();CLOUD.refreshUI();render();CLOUD.unlock();CLOUD.show(message||'Entre novamente.');
+ }
+ async function activate(session,token){
+  managed={...session,token:session.token||token};remember(managed.token);
+  CLOUD.client=adapter();CLOUD.user={id:managed.user_id,email:managed.login_code};CLOUD.isPlatformAdmin=false;
+  CLOUD.active=false;CLOUD.workspace=null;CLOUD.workspaces=[];CLOUD.roleByWorkspace={};CLOUD.recovery=!!managed.pending;CLOUD.resetMode=false;CLOUD.blocked=false;db=emptyData();
+  CLOUD.refreshUI();render();
+  if(managed.pending){CLOUD.show('Por segurança, defina sua senha pessoal antes de acessar o sistema.');return;}
+  await CLOUD.loadWorkspaces();
+ }
+ const oldInit=CLOUD.init.bind(CLOUD);
+ CLOUD.init=async function(){
+  const token=readToken();
+  if(token){
+   ensureLegacy();
+   try{const session=await call('session',{token});await activate(session,token);return;}
+   catch(error){
+    if(error.status!==401&&error.status!==403){this.client=legacyClient;this.show('Não foi possível validar a sessão. Recarregue a página.');return;}
+    clearManaged('Sua sessão expirou. Entre novamente.');return;
+   }
+  }
+  await oldInit();legacyClient=this.client;
+ };
+ const oldShow=CLOUD.show.bind(CLOUD);
+ CLOUD.show=function(message=''){
+  if(managed?.pending)this.recovery=true;
+  oldShow(message);
+  const panel=root()?.querySelector('.auth-panel');
+  if(!panel)return;
+  const login=panel.querySelector('#cloudLogin');
+  if(login){
+   const field=login.elements.email;const label=field.closest('label');
+   if(label)label.firstChild.textContent=legacyMode?'E-mail':'Usuário';
+   field.type=legacyMode?'email':'text';field.autocomplete='username';field.placeholder=legacyMode?'voce@empresa.com':'seu-usuario';field.maxLength=legacyMode?254:48;
+   if(!legacyMode){
+    panel.querySelector('.google-divider')?.remove();panel.querySelector('[data-cloud-action="google"]')?.remove();panel.querySelector('[data-cloud-action="forgot"]')?.remove();
+    const help=document.createElement('p');help.className='it-login-help';help.textContent='Esqueceu sua senha? Solicite uma nova à InfoTech.io.';login.after(help);
+   }
+   const alternate=document.createElement('button');alternate.type='button';alternate.className='link-button';alternate.textContent=legacyMode?'Entrar com usuário':'Acesso antigo por e-mail';
+   alternate.addEventListener('click',()=>{legacyMode=!legacyMode;this.show();});panel.append(alternate);
+  }
+  const pw=panel.querySelector('#cloudPassword');
+  if(pw&&managed?.pending){
+   const password=pw.elements.password;password.minLength=12;password.maxLength=72;password.placeholder='Mínimo de 12 caracteres';
+   const confirmLabel=document.createElement('label');confirmLabel.textContent='Confirmar nova senha';const confirmInput=document.createElement('input');confirmInput.type='password';confirmInput.name='confirmPassword';confirmInput.required=true;confirmInput.autocomplete='new-password';confirmInput.minLength=12;confirmInput.maxLength=72;confirmLabel.append(confirmInput);pw.querySelector('button[type="submit"]').before(confirmLabel);
+   const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-outline';cancel.dataset.cloudAction='logout';cancel.textContent='Sair';pw.append(cancel);
+  }
+ };
+ const oldLogin=CLOUD.login.bind(CLOUD);
+ CLOUD.login=async function(form){
+  if(logging||!form.reportValidity())return;
+  const code=form.elements.email.value.trim().toLowerCase(),password=form.elements.password.value;
+  if(legacyMode){this.client=ensureLegacy();return oldLogin(form);}
+  if(!/^[a-z0-9][a-z0-9-]{2,47}$/.test(code)){this.show('Informe um usuário válido.');return;}
+  logging=true;this.lock('Validando seu acesso…');
+  try{const session=await call('login',{code,password});await activate(session,session.token);}
+  catch(error){this.show(error.message||'Falha no acesso.');}
+  finally{logging=false;this.unlock();}
+ };
+ const oldChange=CLOUD.changePassword.bind(CLOUD);
+ CLOUD.changePassword=async function(form){
+  if(!managed)return oldChange(form);
+  if(logging||!form.reportValidity())return;
+  const password=form.elements.password.value;
+  if(password!==form.elements.confirmPassword?.value){this.show('As senhas precisam ser iguais.');return;}
+  if(new TextEncoder().encode(password).length>72){this.show('A senha deve ter no máximo 72 bytes.');return;}
+  logging=true;this.lock('Protegendo sua conta…');
+  try{
+   const result=await call('change_password',{token:managed.token,args:{password}});
+   await activate(result,result.token);notice('Senha atualizada com sucesso.');
+  }catch(error){this.show(error.message||'Não foi possível alterar a senha.');}
+  finally{logging=false;this.unlock();}
+ };
+ async function checkSession(){
+  if(checking||logging||!managed?.token)return;
+  checking=true;const token=managed.token;
+  try{await call('session',{token});}
+  catch(error){if(managed?.token===token&&(error.status===401||error.status===403))clearManaged('Seu acesso foi encerrado. Entre novamente ou fale com a InfoTech.io.');}
+  finally{checking=false;}
+ }
+ window.addEventListener('focus',checkSession);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkSession();});
+ setInterval(()=>{if(!document.hidden)checkSession();},60000);
+ const style=document.createElement('style');style.textContent='.it-login-help{font-size:12px;color:#b5c9df;margin:15px 0 4px;text-align:center}.auth-panel .link-button{margin-top:7px;display:block;text-align:center;width:100%}.auth-panel #cloudPassword label{display:grid;gap:6px}';document.head.append(style);
+})();
