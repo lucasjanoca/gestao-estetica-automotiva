@@ -7,6 +7,7 @@
   const parts=await Promise.all(['code-1.b64','code-2.b64','code-3.b64'].map(text));
   let source=await unpack(parts.join(''));
   source=source
+    .replace('CLOUD.init();','queueMicrotask(()=>CLOUD.init());')
     .replace('<div class="note">Os números seguem os registros lançados. Um serviço não pago entra em <b>“a receber”</b> e só aumenta o caixa quando o pagamento é registrado. O saldo exibido não inclui saldo bancário anterior nem apura lucro contábil.</div>','')
     .replace('<div class="note info-note mt-16">A mensagem ao cliente é apenas preparada no WhatsApp. O envio exige confirmação manual e o telefone precisa estar cadastrado.</div>','')
     .replaceAll('DetailNow by InfoTech.io','InfoTech.io')
@@ -14,7 +15,7 @@
     .replaceAll('RELATÓRIO DETAILNOW','RELATÓRIO INFOTECH.IO')
     .replaceAll('DETAILNOW / INFOTECH.IO','INFOTECH.IO / GESTÃO AUTOMOTIVA')
     .replaceAll('O link precisa voltar para este endereço do DetailNow.','O link precisa voltar para este endereço do sistema.');
-  const extensions=await Promise.all(['infotech-custom.js','admin-extension.js','infotech-release.js','logo-fix.js','ui-fixes.js','menu-dismiss.js'].map(text));
+  const extensions=await Promise.all(['infotech-custom.js','admin-extension.js','infotech-release.js','logo-fix.js','ui-fixes.js','menu-dismiss.js','managed-access.js'].map(text));
   const url=URL.createObjectURL(new Blob([[source,...extensions].join('\n;\n')],{type:'text/javascript'}));
   const script=document.createElement('script');script.src=url;
   script.onload=()=>URL.revokeObjectURL(url);
