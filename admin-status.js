@@ -53,7 +53,7 @@
      const {data:allowed,error:allowedError}=await client.rpc('detailnow_is_platform_admin');
      if(allowedError||allowed!==true){snapshot=null;return;}
      const {data,error}=await client.rpc('detailnow_admin_overview');
-     if(error)throw error;snapshot=data;paint();
+     if(error)throw error;const {data:accounts,error:accountError}=await client.rpc('detailnow_code_admin_list');if(accountError)throw accountError;window.__detailnowManagedAccounts=accounts||[];snapshot=data;paint();
    }catch(error){console.warn('Não foi possível atualizar situação das contas:',error?.message||'erro desconhecido');}
    finally{loading=false;if(repeat){repeat=false;refreshStatus();}}
  }
