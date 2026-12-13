@@ -86,6 +86,9 @@
   button.addEventListener('click',()=>{const visible=input.type==='password';input.type=visible?'text':'password';button.textContent=visible?'Ocultar':'Mostrar';button.setAttribute('aria-label',visible?'Ocultar senha':'Mostrar senha');button.setAttribute('aria-pressed',String(visible));});
   wrap.append(button);
  }
+ // The private activation ID contains the existing single-use bootstrap credential.
+ // Ordinary, publicly visible account IDs must never authenticate without a password.
+ const activationParts=id=>/^([a-z0-9][a-z0-9-]{2,47})~([0-9a-f]{36})$/i.exec(id.trim());
  const oldShow=CLOUD.show.bind(CLOUD);
  CLOUD.show=function(message=''){
   if(managed?.pending)this.recovery=true;
@@ -99,24 +102,27 @@
    field.type='text';field.autocomplete='username';field.placeholder='Digite seu ID';field.maxLength=254;field.spellcheck=false;field.autocapitalize='none';
    panel.querySelectorAll('.google-divider,[data-cloud-action="google"],[data-cloud-action="forgot"],.auth-help,.it-login-help').forEach(el=>el.remove());
    const help=document.createElement('a');help.href='https://www.instagram.com/infotech.io/';help.target='_blank';help.rel='noopener noreferrer';help.className='link-button it-login-help';help.textContent='Esqueci minha senha';login.after(help);
-   showPassword(login.elements.password);
+   const password=login.elements.password;const passwordLabel=password.closest('label');showPassword(password);
+   const sync=()=>{const activation=!!activationParts(field.value);password.required=!activation;if(passwordLabel)passwordLabel.style.display=activation?'none':'';if(activation)password.value='';};
+   field.addEventListener('input',sync);sync();
+   field.placeholder='ID do usuário ou ID de ativação';
   }
   const pw=panel.querySelector('#cloudPassword');
   if(pw&&managed?.pending){
-   const password=pw.elements.password;password.minLength=12;password.maxLength=72;password.placeholder='Mínimo de 12 caracteres';
-   const confirmLabel=document.createElement('label');confirmLabel.textContent='Confirmar nova senha';const confirmInput=document.createElement('input');confirmInput.type='password';confirmInput.name='confirmPassword';confirmInput.required=true;confirmInput.autocomplete='new-password';confirmInput.minLength=12;confirmInput.maxLength=72;confirmLabel.append(confirmInput);pw.querySelector('button[type="submit"]').before(confirmLabel);showPassword(password);showPassword(confirmInput);
+   const password=pw.elements.password;const label=password.closest('label');if(label)label.firstChild.textContent='Escolha sua senha';password.minLength=12;password.maxLength=72;password.placeholder='Mínimo de 12 caracteres';
+   const confirmLabel=document.createElement('label');confirmLabel.textContent='Confirme sua senha';const confirmInput=document.createElement('input');confirmInput.type='password';confirmInput.name='confirmPassword';confirmInput.required=true;confirmInput.autocomplete='new-password';confirmInput.minLength=12;confirmInput.maxLength=72;confirmLabel.append(confirmInput);pw.querySelector('button[type="submit"]').before(confirmLabel);showPassword(password);showPassword(confirmInput);
    const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-outline';cancel.dataset.cloudAction='logout';cancel.textContent='Sair';pw.append(cancel);
   }
  };
  const oldLogin=CLOUD.login.bind(CLOUD);
  CLOUD.login=async function(form){
   if(logging||!form.reportValidity())return;
-  const code=form.elements.email.value.trim().toLowerCase(),password=form.elements.password.value;
+  const input=form.elements.email.value.trim();const activation=activationParts(input);const code=activation?activation[1].toLowerCase():input.toLowerCase(),password=activation?activation[2].toLowerCase():form.elements.password.value;
   // Compatibility for existing accounts: the same ID field also accepts their old email.
   if(code.includes('@')){this.client=ensureLegacy();return oldLogin(form);}
   if(!/^[a-z0-9][a-z0-9-]{2,47}$/.test(code)){this.show('Informe um usuário válido.');return;}
   logging=true;this.lock('Validando seu acesso…');
-  try{const session=await call('login',{code,password});await activate(session,session.token);}
+  try{const session=await call('login',{code,password});if(activation&&!session.pending){try{await call('logout',{token:session.token});}catch(_){}throw Error('Este ID de ativação não está mais válido. Entre com seu usuário e sua senha.');}await activate(session,session.token);}
   catch(error){this.show(error.message||'Falha no acesso.');}
   finally{logging=false;this.unlock();}
  };
