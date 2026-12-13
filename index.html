@@ -9,6 +9,26 @@
   <meta name="description" content="InfoTech.io — sistema de gestão para estéticas automotivas.">
   <title>InfoTech.io • Gestão automotiva</title>
   <link rel="icon" type="image/svg+xml" href="infotech-mark.svg">
+<style>
+/* InfoTech visual polish — scoped to existing interface */
+body .app-shell{font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body .sidebar .brand{padding-bottom:19px;border-bottom:1px solid #28425f}
+body .sidebar{background:linear-gradient(170deg,#0f2138,#091525 72%);border-right:1px solid #263f5c}
+body .sidebar .brand-mark{box-shadow:0 5px 18px #0003;border:1px solid #365577}
+body .sidebar .nav-list button{transition:background .15s,color .15s}
+body .sidebar .nav-list button:hover{background:#244361}
+body .topbar{border-bottom:1px solid #2c425d;box-shadow:0 5px 22px #0002}
+body .topbar .btn-primary{box-shadow:0 3px 13px #197dff30}
+body .page-content .card{border-color:#2a425d;border-radius:16px;box-shadow:0 6px 19px #0002}
+body .page-content h1{letter-spacing:-.045em}
+body #authRoot .auth-panel{border:1px solid #365c87;border-radius:22px;box-shadow:0 22px 75px #0007}
+body #authRoot .auth-title b{letter-spacing:-.04em}
+body #authRoot .auth-form input{min-height:46px;border-radius:10px}
+body #authRoot .auth-form input:focus-visible{outline:2px solid #63aaff;outline-offset:2px}
+body #authRoot .auth-form .btn-primary{box-shadow:0 5px 18px #1b7cff35}
+body .btn:focus-visible,body .icon-button:focus-visible{outline:2px solid #8bc4ff;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){body .sidebar .nav-list button{transition:none}}
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -30,6 +50,6 @@
   <div id="syncBlocker" class="sync-blocker" hidden><div class="sync-blocker-box" id="syncBlockerText">Sincronizando...</div></div>
   <div id="toastRoot" aria-live="polite" aria-atomic="true"></div><noscript>Ative o JavaScript para acessar o InfoTech.io.</noscript>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
-  <script src="bundle.js" defer></script>
+  <script src="bundle.js?v=20261213-premium-v4" defer></script>
 </body>
 </html>
