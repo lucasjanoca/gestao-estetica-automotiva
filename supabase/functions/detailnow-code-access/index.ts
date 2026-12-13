@@ -25,7 +25,7 @@ Deno.serve(async(req:Request)=>{
  const action=String(body.action||"");
  try{
   if(action==="login"){
-   if(!validCode(body.code)||typeof body.password!=="string"||new TextEncoder().encode(body.password).length>72)return deny("Usuário ou senha inválidos.",401);
+   if(!validCode(body.code)||typeof body.password!=="string"||Array.from(body.password).length>100)return deny("Usuário ou senha inválidos.",401);
    const {data,error}=await admin.rpc("detailnow_code_login",{p_code:body.code,p_password:body.password});
    if(error)return deny("Não foi possível entrar. Tente novamente.",503);
    return response(data,data?.ok?200:401);
