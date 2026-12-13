@@ -8,7 +8,7 @@
  const activityCutoffs=new Map();
  const appUrl=new URL('index.html',document.baseURI).href;
  const companyName=id=>(overview.companies||[]).find(w=>w.id===id)?.name||'Empresa';
- function message(text,kind='info',duration=0){const feedback=$('feedback');feedback.innerHTML=`<div class="note ${kind==='error'?'error':kind==='success'?'success':''}">${esc(text)}</div>`;if(duration>0){const notice=feedback.firstElementChild;setTimeout(()=>{if(feedback.firstElementChild===notice)notice.remove();},duration);}}
+ function message(text,kind='info',duration=3000){const feedback=$('feedback');feedback.innerHTML=`<div class="note ${kind==='error'?'error':kind==='success'?'success':''}">${esc(text)}</div>`;if(duration>0){const notice=feedback.firstElementChild;setTimeout(()=>{if(feedback.firstElementChild===notice)notice.remove();},duration);}}
  function showLogin(text){activityUser=null;showActivityHistory=false;$('activity').replaceChildren();$('adminApp').classList.add('hidden');$('authScreen').classList.remove('hidden');$('logout').classList.add('hidden');if(text)message(text,'error');}
  function showAdmin(){$('authScreen').classList.add('hidden');$('adminApp').classList.remove('hidden');$('logout').classList.remove('hidden');}
  async function rpc(name,args={}){const {data,error}=await client.rpc(name,args);if(error)throw error;return data;}
@@ -80,7 +80,7 @@
    const times=visibleActivity().map(a=>Date.parse(a.created_at)).filter(Number.isFinite);if(!times.length)return;
    if(!confirm('Limpar a lista de atividades deste navegador? Os registros de auditoria serão preservados.'))return;
    const persisted=setCutoff(Math.max(...times));showActivityHistory=false;renderActivity();
-   message(persisted?'Lista limpa. Novas atividades continuarão aparecendo normalmente.':'Lista limpa nesta sessão. O navegador não permitiu salvar a preferência.','success',5000);
+   message(persisted?'Lista limpa. Novas atividades continuarão aparecendo normalmente.':'Lista limpa nesta sessão. O navegador não permitiu salvar a preferência.','success',3000);
   });
   restore.addEventListener('click',()=>{
    if(busy||!activityUser)return;
