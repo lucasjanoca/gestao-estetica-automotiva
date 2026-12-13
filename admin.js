@@ -21,6 +21,7 @@
  function accountInfo(m){return (overview.managedAccounts||[]).find(a=>a.user_id===m?.user_id&&a.workspace_id===m?.workspace_id);}
  function accountLabel(m){const a=accountInfo(m);return a?.managed?a.login_code:(m?.email||'Aguardando');}
  function passwordButton(m,suggested=''){if(!m?.user_id||!m?.workspace_id)return '';const a=accountInfo(m);return `<button type="button" class="btn btn-sm btn-quiet" data-it-action="reset-password" data-user="${esc(m.user_id)}" data-workspace="${esc(m.workspace_id)}" data-managed="${a?.managed?'true':'false'}" data-suggested="${esc(suggested)}">Redefinir senha</button>`;}
+ function memberSubtitle(m){const company=companyName(m.workspace_id);const name=String(m.display_name||accountInfo(m)?.display_name||'').trim();const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').replace(/\s+/g,' ').trim();return name&&norm(name)!==norm(company)?name+' • '+company:company;}
  function render(){
   const companies=overview.companies||[],cp=overview.companies_pending||[],sp=overview.staff_pending||[],members=overview.members||[];
   const ownerFor=c=>members.find(m=>m.workspace_id===c.id&&m.role==='owner'&&m.email===c.owner_email);
@@ -29,7 +30,7 @@
   $('companyRows').innerHTML=companies.map(c=>`<tr><td><strong>${esc(c.name)}</strong><small>Desde ${date(c.created_at)}</small></td><td>${esc(accountLabel(ownerFor(c)))}</td><td>${Number(c.members_count)||0}</td><td>${Number(c.orders_count)||0}</td><td><span class="badge ${c.status==='active'?'':'pause'}">${c.status==='active'?'Ativa':'Suspensa'}</span><div class="actions" style="margin-top:7px">${passwordButton(ownerFor(c),c.name)}<button class="btn btn-sm ${c.status==='active'?'btn-danger':''}" type="button" data-action="status" data-id="${esc(c.id)}" data-next="${c.status==='active'?'suspended':'active'}">${c.status==='active'?'Suspender':'Reativar'}</button></div></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Nenhuma empresa cadastrada.</td></tr>';
   $('companyInvites').className=cp.length?'':'empty';$('companyInvites').innerHTML=cp.map(i=>pendingItem(i,'company')).join('')||'Nenhum convite pendente.';
   $('staffInvites').className=sp.length?'':'empty';$('staffInvites').innerHTML=sp.map(i=>pendingItem(i,'staff')).join('')||'Nenhum convite pendente.';
-  $('members').className=members.length?'':'empty';$('members').innerHTML=members.map(m=>`<div class="invite"><div><strong>${esc(accountLabel(m))}</strong><small>${esc(m.display_name||'')} ${esc(companyName(m.workspace_id))}</small></div><div class="actions"><span class="badge">${m.role==='owner'?'Proprietário':'Funcionário'}</span>${passwordButton(m,(m.display_name||m.email||'').split('@')[0])}${m.role==='editor'?`<button type="button" class="btn btn-danger btn-sm" data-action="remove-staff" data-id="${esc(m.workspace_id)}" data-email="${esc(m.email)}">Remover</button>`:''}</div></div>`).join('')||'Nenhum usuário encontrado.';
+  $('members').className=members.length?'':'empty';$('members').innerHTML=members.map(m=>`<div class="invite"><div><strong>${esc(accountLabel(m))}</strong><small>${esc(memberSubtitle(m))}</small></div><div class="actions"><span class="badge">${m.role==='owner'?'Proprietário':'Funcionário'}</span>${passwordButton(m,(m.display_name||m.email||'').split('@')[0])}${m.role==='editor'?`<button type="button" class="btn btn-danger btn-sm" data-action="remove-staff" data-id="${esc(m.workspace_id)}" data-email="${esc(m.email)}">Remover</button>`:''}</div></div>`).join('')||'Nenhum usuário encontrado.';
   renderActivity();
  }
  function activityKey(){return 'infotech-admin-activity-cutoff-v1:'+activityUser;}
@@ -48,14 +49,14 @@
   const cutoff=readCutoff();
   return (overview.activity||[]).filter(a=>{const t=Date.parse(a.created_at);return cutoff===null||!Number.isFinite(t)||t>cutoff;});
  }
- const activityLabels={company_invited:'Convite de empresa',staff_invited:'Convite de funcionário',company_status:'Alteração do status',invitation_revoked:'Convite revogado',company_invitation_accepted:'Empresa ativada',staff_invitation_accepted:'Funcionário ativado',staff_removed:'Funcionário removido',company_provisioned:'Empresa cadastrada',staff_provisioned:'Funcionário cadastrado',company_deleted:'Empresa excluída',company_exported:'Backup de empresa exportado',password_reset_completed:'Senha redefinida',password_changed:'Senha alterada pelo usuário',account_migrated_to_code:'Acesso migrado para usuário'};
+ const activityLabels={company_invited:'Convite de empresa',staff_invited:'Convite de funcionário',company_status:'Alteração do status',invitation_revoked:'Convite revogado',company_invitation_accepted:'Empresa ativada',staff_invitation_accepted:'Funcionário ativado',staff_removed:'Funcionário removido',company_provisioned:'Empresa cadastrada',staff_provisioned:'Funcionário cadastrado',company_deleted:'Empresa excluída',company_exported:'Backup de empresa exportado',password_reset_completed:'Senha redefinida',password_changed:'Senha alterada pelo usuário',account_migrated_to_code:'Acesso migrado para ID de usuário',catalog_updated:'Catálogo de serviços atualizado',state_saved:'Dados da empresa salvos',password_reset_requested:'Redefinição de senha solicitada',company_created:'Empresa criada',company_updated:'Dados da empresa atualizados',staff_updated:'Dados do funcionário atualizados',backup_created:'Backup criado',state_restored:'Dados restaurados',backup_restored:'Backup restaurado',company_logo_updated:'Logo da empresa atualizada',logo_updated:'Logo da empresa atualizada'};
  function renderActivity(){
   const recent=visibleActivity(),cutoff=readCutoff(),root=$('activity');
   const activity=showActivityHistory?(overview.activity||[]):recent;
   root.replaceChildren();
   for(const a of activity){
    const entry=document.createElement('div');entry.className='it-activity-entry';
-   const label=document.createElement('strong');label.textContent=activityLabels[a.action]||String(a.action||'Atividade').replace(/_/g,' ');
+   const label=document.createElement('strong');label.textContent=Object.prototype.hasOwnProperty.call(activityLabels,a.action)?activityLabels[a.action]:'Atividade registrada';
    const detail=document.createElement('small');const timestamp=new Date(a.created_at);
    detail.textContent=(Number.isFinite(timestamp.getTime())?timestamp.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Data indisponível')+(a.workspace_id?' • '+companyName(a.workspace_id):'');
    entry.append(label,detail);root.append(entry);
