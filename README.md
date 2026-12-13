@@ -4,8 +4,8 @@ Aplicação multitenant de gestão para estéticas automotivas. Cada empresa pos
 
 ## Endereços
 
-- Sistema: `https://lucasjanoca.github.io/Sistema-De-Est-tica-/`
-- Administração da InfoTech.io: `https://lucasjanoca.github.io/Sistema-De-Est-tica-/admin.html` (redireciona para `admin-v2.html`). A interface só é apresentada com login e confirmação de permissão pelo Supabase. Conhecer a URL não dá permissão administrativa.
+- Sistema: `https://lucasjanoca.github.io/gestao-estetica-automotiva/`
+- Administração da InfoTech.io: `https://lucasjanoca.github.io/gestao-estetica-automotiva/admin.html` (redireciona para `admin-v2.html`). A interface só é apresentada com login e confirmação de permissão pelo Supabase. Conhecer a URL não dá permissão administrativa.
 
 ## Código e publicação
 
