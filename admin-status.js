@@ -9,14 +9,16 @@
  function paint(){
    if(!snapshot)return;
    const companies=snapshot.companies||[],members=snapshot.members||[];
+   const accounts=window.__detailnowManagedAccounts||[];
+   const managedInfo=m=>accounts.find(a=>a.user_id===m?.user_id&&a.workspace_id===m?.workspace_id);
    const rows=[...document.querySelectorAll('#companyRows tr')];
    companies.forEach((company,index)=>{
      const row=rows[index];if(!row)return;
      const badge=row.querySelector('.badge');if(!badge)return;
      const owner=members.find(m=>m.workspace_id===company.id&&m.role==='owner'&&m.email===company.owner_email);
      if(company.status==='active'&&!row.querySelector('button[data-next="active"]')){
-       const pending=!owner||!owner.confirmed||!owner.active;
-       const label=pending?'Pendente de confirmação':'Ativa';
+       const info=managedInfo(owner);const pending=!owner||!owner.confirmed||!owner.active||!!info?.pending;
+       const label=info?.pending?(info.expired?'Senha temporária expirada':'Troca de senha pendente'):pending?'Pendente de confirmação':'Ativa';
        if(badge.textContent!==label)badge.textContent=label;
        badge.classList.toggle('pause',pending);
        badge.classList.toggle('it-confirmation',pending);
@@ -24,7 +26,7 @@
      }
    });
    const count=document.getElementById('countActive');
-   if(count)count.textContent=String(companies.filter(c=>c.status==='active'&&members.some(m=>m.workspace_id===c.id&&m.role==='owner'&&m.email===c.owner_email&&m.confirmed&&m.active)).length);
+   if(count)count.textContent=String(companies.filter(c=>c.status==='active'&&members.some(m=>m.workspace_id===c.id&&m.role==='owner'&&m.email===c.owner_email&&m.confirmed&&m.active&&!managedInfo(m)?.pending)).length);
    const memberRows=[...document.querySelectorAll('#members > .invite')];
    members.forEach((member,index)=>{
      const row=memberRows[index];if(!row)return;
@@ -32,11 +34,12 @@
      let slot=actions.querySelector('.it-member-state');
      if(!slot){slot=document.createElement('span');slot.className='it-member-state';actions.prepend(slot);}
      const company=companies.find(c=>c.id===member.workspace_id);
-     const accessActive=member.active&&company?.status==='active'&&member.confirmed;
-     const emailLabel=member.confirmed?'E-mail confirmado':'Pendente de confirmação';
+     const info=managedInfo(member);
+     const accessActive=member.active&&company?.status==='active'&&member.confirmed&&!info?.pending;
+     const emailLabel=info?.managed?(info.pending?(info.expired?'Senha expirada':'Troca de senha pendente'):'Senha definida'):member.confirmed?'E-mail confirmado':'Pendente de confirmação';
      const accessLabel=accessActive?'Acesso ativo':'Acesso bloqueado';
      if(slot.dataset.email===emailLabel&&slot.dataset.access===accessLabel)return;
-     slot.replaceChildren(status(emailLabel,member.confirmed?'ok':'wait'),status(accessLabel,accessActive?'ok':'off'));
+     slot.replaceChildren(status(emailLabel,member.confirmed&&!info?.pending?'ok':'wait'),status(accessLabel,accessActive?'ok':'off'));
      slot.dataset.email=emailLabel;slot.dataset.access=accessLabel;
    });
  }
