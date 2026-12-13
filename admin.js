@@ -4,14 +4,15 @@
  const config={url:'https://yncspxfsvlqdnodlsosb.supabase.co',key:'sb_publishable_jALAHHuvrV5oxj2mugWTCQ_stD_vFyN'};
  const $=id=>document.getElementById(id);
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let client,overview={companies:[],companies_pending:[],staff_pending:[],members:[],activity:[]},busy=false;
+ let client,overview={companies:[],companies_pending:[],staff_pending:[],members:[],activity:[]},busy=false,activityUser=null;
+ const activityCutoffs=new Map();
  const appUrl=new URL('index.html',document.baseURI).href;
  const companyName=id=>(overview.companies||[]).find(w=>w.id===id)?.name||'Empresa';
  function message(text,kind='info'){$('feedback').innerHTML=`<div class="note ${kind==='error'?'error':kind==='success'?'success':''}">${esc(text)}</div>`;}
- function showLogin(text){$('adminApp').classList.add('hidden');$('authScreen').classList.remove('hidden');$('logout').classList.add('hidden');if(text)message(text,'error');}
+ function showLogin(text){activityUser=null;$('activity').replaceChildren();$('adminApp').classList.add('hidden');$('authScreen').classList.remove('hidden');$('logout').classList.add('hidden');if(text)message(text,'error');}
  function showAdmin(){$('authScreen').classList.add('hidden');$('adminApp').classList.remove('hidden');$('logout').classList.remove('hidden');}
  async function rpc(name,args={}){const {data,error}=await client.rpc(name,args);if(error)throw error;return data;}
- async function refresh(){const {data,error}=await client.auth.getUser();if(error||!data?.user){showLogin('Sua sessão expirou. Entre novamente.');return;}overview=await rpc('detailnow_admin_overview');render();}
+ async function refresh(){const {data,error}=await client.auth.getUser();if(error||!data?.user){showLogin('Sua sessão expirou. Entre novamente.');return;}activityUser=data.user.id;overview=await rpc('detailnow_admin_overview');render();}
  async function validate(){const {data,error}=await client.auth.getUser();if(error||!data?.user){showLogin();return;}const allowed=await rpc('detailnow_is_platform_admin');if(!allowed){showLogin('Esta conta não possui autorização administrativa.');return;}showAdmin();await refresh();}
  function date(value){return value?new Date(value).toLocaleDateString('pt-BR'):'—';}
  function inviteMail(email,kind,name){const subject=kind==='company'?`Convite para acessar ${name} no InfoTech.io`:`Seu acesso a ${name} no InfoTech.io`;const body=`Olá!\n\nSeu acesso ao sistema InfoTech.io para ${name} foi preparado.\n\nAcesse: ${appUrl}\nEntre ou crie uma conta usando exatamente este e-mail (${email}), confirme o e-mail de cadastro e entre novamente. O estabelecimento será vinculado automaticamente.\n\nAtenção: não envie sua senha para ninguém.\n\nInfoTech.io`;
@@ -26,10 +27,69 @@
   $('staffInvites').className=sp.length?'':'empty';$('staffInvites').innerHTML=sp.map(i=>pendingItem(i,'staff')).join('')||'Nenhum convite pendente.';
   const members=overview.members||[];
   $('members').className=members.length?'':'empty';$('members').innerHTML=members.map(m=>`<div class="invite"><div><strong>${esc(m.email)}</strong><small>${esc(companyName(m.workspace_id))}</small></div><div class="actions"><span class="badge">${m.role==='owner'?'Proprietário':'Funcionário'}</span>${m.role==='editor'?`<button type="button" class="btn btn-danger btn-sm" data-action="remove-staff" data-id="${esc(m.workspace_id)}" data-email="${esc(m.email)}">Remover</button>`:''}</div></div>`).join('')||'Nenhum usuário encontrado.';
-  const activity=overview.activity||[];$('activity').innerHTML=activity.map(a=>`<div>${date(a.created_at)} • ${esc(({'company_invited':'Convite de empresa','staff_invited':'Convite de funcionário','company_status':'Alteração do status','invitation_revoked':'Convite revogado','company_invitation_accepted':'Empresa ativada','staff_invitation_accepted':'Funcionário ativado','staff_removed':'Funcionário removido'})[a.action]||a.action)}${a.workspace_id?' • '+esc(companyName(a.workspace_id)):''}</div>`).join('')||'<div>Sem registros.</div>';
+  renderActivity();
+ }
+ function activityKey(){return 'infotech-admin-activity-cutoff-v1:'+activityUser;}
+ function readCutoff(){
+  if(!activityUser)return null;
+  if(activityCutoffs.has(activityUser))return activityCutoffs.get(activityUser);
+  try{const raw=localStorage.getItem(activityKey());if(raw!==null){const parsed=Number(raw);if(Number.isFinite(parsed))return parsed;}}catch(_){}
+  return null;
+ }
+ function setCutoff(value){
+  if(!activityUser)return false;
+  activityCutoffs.set(activityUser,value);
+  try{if(value===null)localStorage.removeItem(activityKey());else localStorage.setItem(activityKey(),String(value));return true;}catch(_){return false;}
+ }
+ function visibleActivity(){
+  const cutoff=readCutoff();
+  return (overview.activity||[]).filter(a=>{const t=Date.parse(a.created_at);return cutoff===null||!Number.isFinite(t)||t>cutoff;});
+ }
+ const activityLabels={company_invited:'Convite de empresa',staff_invited:'Convite de funcionário',company_status:'Alteração do status',invitation_revoked:'Convite revogado',company_invitation_accepted:'Empresa ativada',staff_invitation_accepted:'Funcionário ativado',staff_removed:'Funcionário removido',company_provisioned:'Empresa cadastrada',staff_provisioned:'Funcionário cadastrado',company_deleted:'Empresa excluída',company_exported:'Backup de empresa exportado'};
+ function renderActivity(){
+  const activity=visibleActivity(),cutoff=readCutoff(),root=$('activity');
+  root.replaceChildren();
+  for(const a of activity){
+   const entry=document.createElement('div');entry.className='it-activity-entry';
+   const label=document.createElement('strong');label.textContent=activityLabels[a.action]||String(a.action||'Atividade').replace(/_/g,' ');
+   const detail=document.createElement('small');const timestamp=new Date(a.created_at);
+   detail.textContent=(Number.isFinite(timestamp.getTime())?timestamp.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Data indisponível')+(a.workspace_id?' • '+companyName(a.workspace_id):'');
+   entry.append(label,detail);root.append(entry);
+  }
+  if(!activity.length){const empty=document.createElement('p');empty.className='empty it-activity-empty';empty.textContent=cutoff===null?'Nenhuma atividade registrada.':'Nenhuma nova atividade. As próximas aparecerão aqui.';root.append(empty);}
+  $('clearActivity').disabled=!activityUser||!activity.some(a=>Number.isFinite(Date.parse(a.created_at)));
+  $('restoreActivity').hidden=cutoff===null;
+  $('activityCount').textContent=activity.length+' '+(activity.length===1?'registro':'registros');
+ }
+ function installActivity(){
+  const root=$('activity'),card=root.closest('.card'),title=card.querySelector('h3');
+  const header=document.createElement('div');header.className='it-activity-header';
+  title.before(header);header.append(title);
+  const actions=document.createElement('div');actions.className='it-activity-actions';
+  const clear=document.createElement('button');clear.type='button';clear.id='clearActivity';clear.className='btn btn-sm btn-quiet';clear.textContent='Limpar atividades';clear.disabled=true;
+  clear.title='Ocultar atividades já exibidas neste navegador sem apagar a auditoria';
+  const restore=document.createElement('button');restore.type='button';restore.id='restoreActivity';restore.className='btn btn-sm btn-quiet';restore.textContent='Ver histórico';restore.hidden=true;
+  actions.append(clear,restore);header.append(actions);
+  const count=document.createElement('small');count.id='activityCount';count.className='it-activity-count';count.setAttribute('aria-live','polite');root.before(count);
+  clear.addEventListener('click',()=>{
+   if(busy||!activityUser)return;
+   const times=visibleActivity().map(a=>Date.parse(a.created_at)).filter(Number.isFinite);if(!times.length)return;
+   if(!confirm('Limpar a lista de atividades deste navegador? Os registros de auditoria serão preservados.'))return;
+   const persisted=setCutoff(Math.max(...times));renderActivity();
+   message(persisted?'Lista limpa. Novas atividades continuarão aparecendo normalmente.':'Lista limpa nesta sessão. O navegador não permitiu salvar a preferência.','success');
+  });
+  restore.addEventListener('click',()=>{
+   if(busy||!activityUser)return;
+   const persisted=setCutoff(null);renderActivity();
+   message(persisted?'Histórico disponível novamente.':'Histórico disponível nesta sessão. O navegador não permitiu salvar a preferência.','success');
+  });
+  const style=document.createElement('style');
+  style.textContent='.it-activity-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}.it-activity-header h3{margin:0}.it-activity-actions{display:flex;gap:6px;flex-wrap:wrap}.it-activity-actions [hidden]{display:none!important}.it-activity-count{display:block;margin:0 0 7px}.activity{max-height:380px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}.activity .it-activity-entry{display:grid;gap:3px;padding:10px 0}.it-activity-entry strong{color:#edf5ff;font-size:13px}.it-activity-entry small{font-size:12px}.it-activity-empty{margin:0;padding:24px 10px}.btn:focus-visible,.linkbtn:focus-visible{outline:2px solid #83c3ff;outline-offset:3px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:540px){.grid{grid-template-columns:minmax(0,1fr)}.it-activity-header{align-items:flex-start}.it-activity-actions{width:100%}}';
+  document.head.append(style);
  }
  async function perform(fn){if(busy)return;busy=true;document.querySelectorAll('button[type="submit"],button[data-action]').forEach(b=>b.disabled=true);try{await fn();if(!$('adminApp').classList.contains('hidden'))await refresh();}catch(error){if(error?.message?.includes('permission denied for function detailnow_admin_overview')){const auth=await client.auth.getUser();if(auth.error||!auth.data?.user){showLogin('Sua sessão expirou. Entre novamente.');return;}}message(error?.message||'Falha no Supabase.','error');}finally{busy=false;document.querySelectorAll('button[type="submit"],button[data-action]').forEach(b=>b.disabled=false);}}
  document.addEventListener('DOMContentLoaded',async()=>{
+  installActivity();
   if(!window.supabase?.createClient){showLogin('Não foi possível carregar o Supabase. Atualize a página.');return;}
   client=window.supabase.createClient(config.url,config.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   window.__detailnowAdminClient=client;
