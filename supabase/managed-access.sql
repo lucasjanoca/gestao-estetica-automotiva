@@ -1,5 +1,12 @@
 -- Managed credentials, scoped to DetailNow. Apply only after reviewing role grants.
 -- No changes to shared Auth settings or existing accounts.
+-- STOP: the current shared project contains a trigger that trusts editable user_metadata.
+-- This draft must not be applied to that project. Validate in an isolated staging project first.
+DO $ BEGIN
+ IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='auth.users'::regclass AND NOT tgisinternal AND tgname='emp_on_auth_user_created') THEN
+  RAISE EXCEPTION 'Shared Auth trigger requires independent isolation review; do not deploy managed identities here';
+ END IF;
+END $;
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='detailnow_client') THEN
   RAISE EXCEPTION 'Role already exists; review its grants before applying';
@@ -64,6 +71,12 @@ RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  AND detailnow_private.managed_access_allowed();
 $$;
 
+-- The existing SELECT policies are TO authenticated, not to the isolated role.
+CREATE POLICY detailnow_managed_member_read ON public.detailnow_memberships FOR SELECT TO detailnow_client USING (user_id=(SELECT auth.uid()) AND active);
+CREATE POLICY detailnow_managed_workspace_read ON public.detailnow_workspaces FOR SELECT TO detailnow_client USING (detailnow_private.member_role(id) IS NOT NULL);
+CREATE POLICY detailnow_managed_state_read ON public.detailnow_state FOR SELECT TO detailnow_client USING (detailnow_private.member_role(workspace_id)='owner');
+CREATE POLICY detailnow_managed_backup_read ON public.detailnow_daily_backups FOR SELECT TO detailnow_client USING (detailnow_private.member_role(workspace_id)='owner');
+CREATE POLICY detailnow_managed_restore_read ON public.detailnow_restore_points FOR SELECT TO detailnow_client USING (detailnow_private.member_role(workspace_id)='owner');
 CREATE POLICY detailnow_managed_member_gate ON public.detailnow_memberships AS RESTRICTIVE FOR SELECT TO detailnow_client USING (detailnow_private.managed_access_allowed());
 CREATE POLICY detailnow_managed_workspace_gate ON public.detailnow_workspaces AS RESTRICTIVE FOR SELECT TO detailnow_client USING (detailnow_private.managed_access_allowed());
 GRANT SELECT ON public.detailnow_memberships,public.detailnow_workspaces,public.detailnow_state,public.detailnow_daily_backups,public.detailnow_restore_points TO detailnow_client;
