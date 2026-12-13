@@ -7,9 +7,9 @@
  const key = 'sb_publishable_jALAHHuvrV5oxj2mugWTCQ_stD_vFyN';
  let client, working = false, backup = null;
  const style = document.createElement('style');
- style.textContent = `#companyForm,#staffForm{display:none!important}.it-access{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-bottom:24px}.it-access form{margin-top:12px}.it-help{font-size:12px;color:#c4d7ee;margin-top:12px}.it-credentials{width:min(520px,calc(100% - 24px));color:#edf5ff;overflow-wrap:anywhere;max-height:90vh;overflow:auto}.it-credentials::backdrop{background:#020811c9}.it-credentials strong{display:block;padding:10px;background:#071321;border-radius:8px;user-select:all;font-family:monospace;font-size:15px}.it-credentials p{margin:12px 0}.it-credentials .actions{margin-top:18px}.it-danger{background:#421f2a!important;border-color:#b35c71!important;color:#ffe1e7!important}@media(max-width:760px){.it-access{grid-template-columns:1fr}.it-access .card{padding:16px}}`;
+ style.textContent = `#companyForm,#staffForm{display:none!important}.it-access{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-bottom:24px}.it-access form{margin-top:12px}.it-help{font-size:12px;color:#c4d7ee;margin-top:12px}.it-credentials{width:min(520px,calc(100% - 24px));color:#edf5ff;overflow-wrap:anywhere;max-height:90vh;overflow:auto}.it-credentials::backdrop{background:#020811c9}.it-credentials strong{display:block;padding:10px;background:#071321;border-radius:8px;user-select:all;font-family:monospace;font-size:15px}.it-credentials p{margin:12px 0}.it-credentials .actions{margin-top:18px}.it-danger:disabled{opacity:.37;cursor:not-allowed;filter:saturate(.35);pointer-events:none}.it-danger{background:#421f2a!important;border-color:#b35c71!important;color:#ffe1e7!important}@media(max-width:760px){.it-access{grid-template-columns:1fr}.it-access .card{padding:16px}}`;
  document.head.appendChild(style);
- const flash = (text, error = false) => { $('feedback').innerHTML = `<div class="note ${error?'error':'success'}">${escapeHtml(text)}</div>`; };
+ const flash = (text, error = false) => { const feedback=$('feedback');feedback.innerHTML=`<div class="note ${error?'error':'success'}">${escapeHtml(text)}</div>`;const item=feedback.firstElementChild;setTimeout(()=>{if(feedback.firstElementChild===item)item.remove();},3000); };
  async function rpc(name, args = {}) { const {data,error} = await client.rpc(name,args); if(error)throw Error(error.message || 'Falha no banco.'); return data; }
  async function authorized() {
   const {data,error} = await client.auth.getUser();
@@ -26,13 +26,14 @@
   if(!data?.login_code||!data?.temporary_password)throw Error('Credenciais não retornadas.');
   const dialog=document.createElement('dialog');dialog.className='card it-credentials';dialog.setAttribute('aria-label','Credenciais temporárias');
   const heading=document.createElement('h3');heading.textContent=title;
-  const info=document.createElement('p');info.textContent='Entregue as credenciais por um canal seguro. A senha vale 72 horas e deve ser alterada no primeiro acesso.';
+  const activationId=data.login_code+'~'+data.temporary_password;
+  const info=document.createElement('p');info.textContent='Compartilhe o ID de ativação em particular. No primeiro acesso, basta informá-lo e clicar em Entrar. Depois a pessoa escolhe e confirma sua senha. Válido por 72 horas.';
   const code=document.createElement('p');const codeLabel=document.createElement('small');codeLabel.textContent='ID do usuário';const codeValue=document.createElement('strong');codeValue.textContent=data.login_code;code.append(codeLabel,codeValue);
-  const pass=document.createElement('p');const passLabel=document.createElement('small');passLabel.textContent='Senha temporária';const passValue=document.createElement('strong');passValue.textContent=data.temporary_password;pass.append(passLabel,passValue);
+  const pass=document.createElement('p');const passLabel=document.createElement('small');passLabel.textContent='ID de ativação (primeiro acesso)';const passValue=document.createElement('strong');passValue.textContent=activationId;pass.append(passLabel,passValue);
   const note=document.createElement('small');note.setAttribute('role','status');
   const actions=document.createElement('div');actions.className='actions';
-  const copy=document.createElement('button');copy.type='button';copy.className='btn btn-primary';copy.textContent='Copiar credenciais';
-  copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText('ID do usuário: '+data.login_code+'\nSenha temporária: '+data.temporary_password);note.textContent='Credenciais copiadas.';}catch(_){note.textContent='Selecione e copie os dados manualmente.';}});
+  const copy=document.createElement('button');copy.type='button';copy.className='btn btn-primary';copy.textContent='Copiar ID de ativação';
+  copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(activationId);note.textContent='ID de ativação copiado.';}catch(_){note.textContent='Selecione e copie os dados manualmente.';}});
   const close=document.createElement('button');close.type='button';close.className='btn';close.textContent='Concluir';close.onclick=()=>{dialog.close();};
   actions.append(copy,close);dialog.append(heading,info,code,pass,note,actions);document.body.append(dialog);
   dialog.addEventListener('close',()=>{dialog.remove();data.temporary_password='';location.reload();},{once:true});dialog.showModal();
@@ -44,9 +45,9 @@
   working=true;
   document.querySelectorAll('[data-it-submit],[data-it-action]').forEach(b=>b.disabled=true);
   try {await authorized();await fn();} catch(error){flash(error?.message || 'Não foi possível concluir.',true);}
-  finally {working=false;document.querySelectorAll('[data-it-submit],[data-it-action]').forEach(b=>b.disabled=false);}
+  finally {working=false;document.querySelectorAll('[data-it-submit],[data-it-action]').forEach(b=>b.disabled=b.dataset.locked==='true');}
  }
- const forms = `<section class="it-access" id="itAccess"><article class="card"><div class="eyebrow">CADASTRO DE EMPRESAS</div><h3>Nova empresa e proprietário</h3><form id="itCompanyForm"><label>Nome do estabelecimento<input name="name" required minlength="2" maxlength="90" placeholder="Ex.: Oliveira Estética Automotiva"></label><label>ID do usuário<input name="code" required minlength="3" maxlength="48" pattern="[a-z0-9][a-z0-9\\-]{2,47}" autocomplete="off" placeholder="oliveira-estetica"></label><button data-it-submit class="btn btn-primary" type="submit">Criar empresa e conta</button></form><p class="it-help">Sem e-mail. A senha temporária será gerada automaticamente e deverá ser alterada no primeiro acesso.</p></article><article class="card"><div class="eyebrow">EQUIPE</div><h3>Cadastrar funcionário</h3><form id="itStaffForm"><label>Estabelecimento<select id="itStaffCompany" name="workspace" required></select></label><label>Nome do funcionário<input name="name" required minlength="2" maxlength="90" autocomplete="off" placeholder="Nome do funcionário"></label><label>ID do usuário<input name="code" required minlength="3" maxlength="48" pattern="[a-z0-9][a-z0-9\\-]{2,47}" autocomplete="off" placeholder="oliveira-joao"></label><button data-it-submit class="btn btn-primary" type="submit">Criar funcionário</button></form><p class="it-help">A conta individual fica vinculada somente à empresa selecionada e exige troca de senha.</p></article></section>`;
+ const forms = `<section class="it-access" id="itAccess"><article class="card"><div class="eyebrow">CADASTRO DE EMPRESAS</div><h3>Nova empresa e proprietário</h3><form id="itCompanyForm"><label>Nome do estabelecimento<input name="name" required minlength="2" maxlength="90" placeholder="Ex.: Oliveira Estética Automotiva"></label><label>ID do usuário<input name="code" required minlength="3" maxlength="48" pattern="[a-z0-9][a-z0-9\\-]{2,47}" autocomplete="off" placeholder="oliveira-estetica"></label><button data-it-submit class="btn btn-primary" type="submit">Criar empresa e conta</button></form></article><article class="card"><div class="eyebrow">EQUIPE</div><h3>Cadastrar funcionário</h3><form id="itStaffForm"><label>Estabelecimento<select id="itStaffCompany" name="workspace" required></select></label><label>Nome do funcionário<input name="name" required minlength="2" maxlength="90" autocomplete="off" placeholder="Nome do funcionário"></label><label>ID do usuário<input name="code" required minlength="3" maxlength="48" pattern="[a-z0-9][a-z0-9\\-]{2,47}" autocomplete="off" placeholder="oliveira-joao"></label><button data-it-submit class="btn btn-primary" type="submit">Criar funcionário</button></form></article></section>`;
  function install() {
   const first = $('adminApp')?.querySelector('section.section.layout');
   if(first && !$('itAccess')){first.insertAdjacentHTML('beforebegin',forms);first.classList.add('hidden');}
@@ -84,6 +85,8 @@
    const button=document.createElement('button');
    button.type='button';button.className='btn btn-sm it-danger';button.textContent='Excluir';
    button.dataset.itAction='delete';button.dataset.workspace=status.dataset.id;button.dataset.company=company;
+   button.dataset.locked=String(status.dataset.next!=='active');button.disabled=working||button.dataset.locked==='true';button.title=button.dataset.locked==='true'?'Suspenda a conta para liberar a exclusão':'Excluir estabelecimento suspenso';
+   if(backup?.id===status.dataset.id&&button.dataset.locked==='false')button.textContent='Confirmar exclusão definitiva';
    status.parentElement?.appendChild(button);
   }
  }
@@ -108,29 +111,28 @@
   document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(href),60000);
  }
  async function deleteCompany(button){
+  if(button.dataset.locked==='true')return;
   const id=button.dataset.workspace,name=button.dataset.company;
   if(!id||!name)throw Error('Empresa inválida. Atualize a página.');
   const preview=await rpc('detailnow_admin_delete_preview',{p_workspace:id});
-  if(preview.status!=='suspended')throw Error('Primeiro clique em Suspender para bloquear o acesso. Depois clique em Excluir para fazer o backup e confirmar a exclusão definitiva.');
-  if(!backup || backup.id!==id || backup.revision!==preview.revision){
+  if(preview.status!=='suspended'){backup=null;button.textContent='Excluir';button.dataset.locked='true';button.disabled=true;throw Error('Suspenda a empresa antes de excluir.');}
+  if(!backup||backup.id!==id||backup.revision!==preview.revision||Date.now()>backup.until){
    backup=null;
-   const okay=confirm(`Excluir ${name}? Antes da exclusão definitiva, será exportada uma cópia com ${preview.clients} clientes, ${preview.orders} atendimentos, ${preview.members} usuários vinculados e ${preview.backups} backups. A conta de login será mantida no Supabase compartilhado. Deseja gerar a cópia?`);
-   if(!okay)return;
+   document.querySelectorAll('[data-it-action="delete"]').forEach(b=>b.textContent='Excluir');
    const data=await rpc('detailnow_admin_export_company',{p_workspace:id,p_reason:'Backup prévio solicitado antes da exclusão de empresa'});
-   if(!data?.export_id)throw Error('A exportação não foi confirmada pelo servidor. Nenhum dado foi excluído.');
+   if(!data?.export_id)throw Error('Não foi possível gerar o backup. Nenhum dado foi excluído.');
    downloadBackup(data,name,id);
-   backup={id,name,exportId:data.export_id,revision:preview.revision};
-   button.textContent='Confirmar exclusão';
-   flash('O backup foi preparado para download. Confira se o arquivo JSON foi salvo. Somente depois clique em “Confirmar exclusão” para continuar.');
+   backup={id,name,exportId:data.export_id,revision:preview.revision,until:Date.now()+5*60*1000};
+   button.textContent='Confirmar exclusão definitiva';
+   const actions=button.parentElement;
+   const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-sm btn-quiet';cancel.textContent='Cancelar';cancel.dataset.itCancel='delete';
+   cancel.addEventListener('click',()=>{backup=null;button.textContent='Excluir';cancel.remove();});actions?.querySelector('[data-it-cancel]')?.remove();actions?.append(cancel);
+   flash('Backup gerado. Confira o arquivo e confirme a exclusão definitiva.');
    return;
   }
-  const entered=prompt(`EXCLUSÃO DEFINITIVA de ${name}. Confirme que salvou o backup e digite exatamente o nome da empresa:`, '');
-  if(entered===null)return;
-  if(entered.trim()!==name)throw Error('Nome diferente. A empresa permanece intacta.');
-  if(!confirm(`Última confirmação: APAGAR DEFINITIVAMENTE os dados de ${name}? Esta operação não pode ser desfeita no painel. O arquivo de backup deve estar salvo.`))return;
-  try {await rpc('detailnow_admin_delete_company',{p_workspace:id,p_confirm_name:name,p_export_id:backup.exportId,p_confirm_delete:true});}
-  catch(error){backup=null;button.textContent='Excluir';throw Error(`${error.message} Nenhum dado foi excluído por esta tentativa; gere um backup atualizado antes de tentar novamente.`);}
-  backup=null;finish('A empresa foi excluída definitivamente após exportação e confirmação. A conta de login no Supabase compartilhado foi preservada.');
+  try{await rpc('detailnow_admin_delete_company',{p_workspace:id,p_confirm_name:name,p_export_id:backup.exportId,p_confirm_delete:true});}
+  catch(error){backup=null;button.textContent='Excluir';button.parentElement?.querySelector('[data-it-cancel]')?.remove();throw Error(error.message||'Exclusão não concluída. Gere um novo backup.');}
+  backup=null;finish('Empresa excluída.');
  }
  document.addEventListener('DOMContentLoaded',()=>{
   install();
@@ -143,7 +145,8 @@
   client.auth.onAuthStateChange((event,session)=>{if(session)setTimeout(()=>loadCompanies().catch(()=>{}),150);});
  });
  document.addEventListener('click',event=>{
-  const button=event.target.closest('button[data-it-action="delete"],button[data-it-action="reset-password"]');if(!button)return;
+  if(event.target.closest('button[data-action="status"]')){backup=null;document.querySelectorAll('[data-it-action="delete"]').forEach(b=>b.textContent='Excluir');document.querySelectorAll('[data-it-cancel]').forEach(b=>b.remove());return;}
+  const button=event.target.closest('button[data-it-action="delete"],button[data-it-action="reset-password"]');if(!button||button.disabled)return;
   event.preventDefault();event.stopImmediatePropagation();
   perform(()=>button.dataset.itAction==='reset-password'?resetAccount(button):deleteCompany(button));
  },true);
