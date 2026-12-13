@@ -4,15 +4,15 @@
  const config={url:'https://yncspxfsvlqdnodlsosb.supabase.co',key:'sb_publishable_jALAHHuvrV5oxj2mugWTCQ_stD_vFyN'};
  const $=id=>document.getElementById(id);
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let client,overview={companies:[],companies_pending:[],staff_pending:[],members:[],activity:[]},busy=false,activityUser=null;
+ let client,overview={companies:[],companies_pending:[],staff_pending:[],members:[],activity:[]},busy=false,activityUser=null,showActivityHistory=false;
  const activityCutoffs=new Map();
  const appUrl=new URL('index.html',document.baseURI).href;
  const companyName=id=>(overview.companies||[]).find(w=>w.id===id)?.name||'Empresa';
- function message(text,kind='info'){$('feedback').innerHTML=`<div class="note ${kind==='error'?'error':kind==='success'?'success':''}">${esc(text)}</div>`;}
- function showLogin(text){activityUser=null;$('activity').replaceChildren();$('adminApp').classList.add('hidden');$('authScreen').classList.remove('hidden');$('logout').classList.add('hidden');if(text)message(text,'error');}
+ function message(text,kind='info',duration=0){const feedback=$('feedback');feedback.innerHTML=`<div class="note ${kind==='error'?'error':kind==='success'?'success':''}">${esc(text)}</div>`;if(duration>0){const notice=feedback.firstElementChild;setTimeout(()=>{if(feedback.firstElementChild===notice)notice.remove();},duration);}}
+ function showLogin(text){activityUser=null;showActivityHistory=false;$('activity').replaceChildren();$('adminApp').classList.add('hidden');$('authScreen').classList.remove('hidden');$('logout').classList.add('hidden');if(text)message(text,'error');}
  function showAdmin(){$('authScreen').classList.add('hidden');$('adminApp').classList.remove('hidden');$('logout').classList.remove('hidden');}
  async function rpc(name,args={}){const {data,error}=await client.rpc(name,args);if(error)throw error;return data;}
- async function refresh(){const {data,error}=await client.auth.getUser();if(error||!data?.user){showLogin('Sua sessão expirou. Entre novamente.');return;}activityUser=data.user.id;overview=await rpc('detailnow_admin_overview');render();}
+ async function refresh(){const {data,error}=await client.auth.getUser();if(error||!data?.user){showLogin('Sua sessão expirou. Entre novamente.');return;}if(activityUser!==data.user.id)showActivityHistory=false;activityUser=data.user.id;overview=await rpc('detailnow_admin_overview');render();}
  async function validate(){const {data,error}=await client.auth.getUser();if(error||!data?.user){showLogin();return;}const allowed=await rpc('detailnow_is_platform_admin');if(!allowed){showLogin('Esta conta não possui autorização administrativa.');return;}showAdmin();await refresh();}
  function date(value){return value?new Date(value).toLocaleDateString('pt-BR'):'—';}
  function inviteMail(email,kind,name){const subject=kind==='company'?`Convite para acessar ${name} no InfoTech.io`:`Seu acesso a ${name} no InfoTech.io`;const body=`Olá!\n\nSeu acesso ao sistema InfoTech.io para ${name} foi preparado.\n\nAcesse: ${appUrl}\nEntre ou crie uma conta usando exatamente este e-mail (${email}), confirme o e-mail de cadastro e entre novamente. O estabelecimento será vinculado automaticamente.\n\nAtenção: não envie sua senha para ninguém.\n\nInfoTech.io`;
@@ -47,7 +47,8 @@
  }
  const activityLabels={company_invited:'Convite de empresa',staff_invited:'Convite de funcionário',company_status:'Alteração do status',invitation_revoked:'Convite revogado',company_invitation_accepted:'Empresa ativada',staff_invitation_accepted:'Funcionário ativado',staff_removed:'Funcionário removido',company_provisioned:'Empresa cadastrada',staff_provisioned:'Funcionário cadastrado',company_deleted:'Empresa excluída',company_exported:'Backup de empresa exportado'};
  function renderActivity(){
-  const activity=visibleActivity(),cutoff=readCutoff(),root=$('activity');
+  const recent=visibleActivity(),cutoff=readCutoff(),root=$('activity');
+  const activity=showActivityHistory?(overview.activity||[]):recent;
   root.replaceChildren();
   for(const a of activity){
    const entry=document.createElement('div');entry.className='it-activity-entry';
@@ -56,9 +57,9 @@
    detail.textContent=(Number.isFinite(timestamp.getTime())?timestamp.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Data indisponível')+(a.workspace_id?' • '+companyName(a.workspace_id):'');
    entry.append(label,detail);root.append(entry);
   }
-  if(!activity.length){const empty=document.createElement('p');empty.className='empty it-activity-empty';empty.textContent=cutoff===null?'Nenhuma atividade registrada.':'Nenhuma nova atividade. As próximas aparecerão aqui.';root.append(empty);}
-  $('clearActivity').disabled=!activityUser||!activity.some(a=>Number.isFinite(Date.parse(a.created_at)));
-  $('restoreActivity').hidden=cutoff===null;
+  if(!activity.length){const empty=document.createElement('p');empty.className='empty it-activity-empty';empty.textContent=showActivityHistory||cutoff===null?'Nenhuma atividade registrada.':'Nenhuma nova atividade. As próximas aparecerão aqui.';root.append(empty);}
+  $('clearActivity').disabled=!activityUser||!recent.some(a=>Number.isFinite(Date.parse(a.created_at)));
+  const historyButton=$('restoreActivity');historyButton.hidden=false;historyButton.disabled=!activityUser;historyButton.textContent=showActivityHistory?'Esconder histórico':'Ver histórico';historyButton.setAttribute('aria-pressed',String(showActivityHistory));
   $('activityCount').textContent=activity.length+' '+(activity.length===1?'registro':'registros');
  }
  function installActivity(){
@@ -68,20 +69,19 @@
   const actions=document.createElement('div');actions.className='it-activity-actions';
   const clear=document.createElement('button');clear.type='button';clear.id='clearActivity';clear.className='btn btn-sm btn-quiet';clear.textContent='Limpar atividades';clear.disabled=true;
   clear.title='Ocultar atividades já exibidas neste navegador sem apagar a auditoria';
-  const restore=document.createElement('button');restore.type='button';restore.id='restoreActivity';restore.className='btn btn-sm btn-quiet';restore.textContent='Ver histórico';restore.hidden=true;
+  const restore=document.createElement('button');restore.type='button';restore.id='restoreActivity';restore.className='btn btn-sm btn-quiet';restore.textContent='Ver histórico';restore.disabled=true;restore.setAttribute('aria-pressed','false');restore.setAttribute('aria-controls','activity');
   actions.append(clear,restore);header.append(actions);
   const count=document.createElement('small');count.id='activityCount';count.className='it-activity-count';count.setAttribute('aria-live','polite');root.before(count);
   clear.addEventListener('click',()=>{
    if(busy||!activityUser)return;
    const times=visibleActivity().map(a=>Date.parse(a.created_at)).filter(Number.isFinite);if(!times.length)return;
    if(!confirm('Limpar a lista de atividades deste navegador? Os registros de auditoria serão preservados.'))return;
-   const persisted=setCutoff(Math.max(...times));renderActivity();
-   message(persisted?'Lista limpa. Novas atividades continuarão aparecendo normalmente.':'Lista limpa nesta sessão. O navegador não permitiu salvar a preferência.','success');
+   const persisted=setCutoff(Math.max(...times));showActivityHistory=false;renderActivity();
+   message(persisted?'Lista limpa. Novas atividades continuarão aparecendo normalmente.':'Lista limpa nesta sessão. O navegador não permitiu salvar a preferência.','success',5000);
   });
   restore.addEventListener('click',()=>{
    if(busy||!activityUser)return;
-   const persisted=setCutoff(null);renderActivity();
-   message(persisted?'Histórico disponível novamente.':'Histórico disponível nesta sessão. O navegador não permitiu salvar a preferência.','success');
+   showActivityHistory=!showActivityHistory;renderActivity();
   });
   const style=document.createElement('style');
   style.textContent='.it-activity-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}.it-activity-header h3{margin:0}.it-activity-actions{display:flex;gap:6px;flex-wrap:wrap}.it-activity-actions [hidden]{display:none!important}.it-activity-count{display:block;margin:0 0 7px}.activity{max-height:380px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}.activity .it-activity-entry{display:grid;gap:3px;padding:10px 0}.it-activity-entry strong{color:#edf5ff;font-size:13px}.it-activity-entry small{font-size:12px}.it-activity-empty{margin:0;padding:24px 10px}.btn:focus-visible,.linkbtn:focus-visible{outline:2px solid #83c3ff;outline-offset:3px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:540px){.grid{grid-template-columns:minmax(0,1fr)}.it-activity-header{align-items:flex-start}.it-activity-actions{width:100%}}';
