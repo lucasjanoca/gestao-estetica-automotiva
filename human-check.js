@@ -18,6 +18,7 @@
     });
     return loading;
   }
+  window.DetailnowWarmHumanCheck=()=>{load().catch(()=>{});};
   window.DetailnowHumanCheck = async form => {
     const kind = 'login';
     if (!form || pending.has(kind)) throw new Error('Verificação de segurança indisponível ou em andamento.');
