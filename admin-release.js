@@ -35,13 +35,14 @@
   copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(activationId);note.textContent='ID copiado.';}catch(_){note.textContent='Selecione e copie os dados manualmente.';}});
   const close=document.createElement('button');close.type='button';close.className='btn';close.textContent='Concluir';close.onclick=()=>{dialog.close();};
   actions.append(copy,close);dialog.append(heading,info,code,note,actions);document.body.append(dialog);
-  dialog.addEventListener('close',()=>{dialog.remove();location.reload();},{once:true});dialog.showModal();
+  dialog.addEventListener('close',()=>{dialog.remove();refreshPanel().catch(()=>flash('Não foi possível atualizar a lista. Tente novamente.',true));},{once:true});dialog.showModal();
  }
  function setupPanel(){const root=$('itAccess');if(!root||$('itSetupRequests'))return;const el=document.createElement('section');el.id='itSetupRequests';el.className='card';el.style.marginBottom='20px';el.innerHTML='<div class="eyebrow">SEGURANÇA</div><h3>Liberação de senha</h3><p class="it-help">Confira a referência na tela do cliente antes de autorizar. Nunca aprove solicitações desconhecidas.</p><div id="itSetupList" aria-live="polite">Nenhuma solicitação pendente.</div>';root.after(el);}
  let setupBusy=false,setupSignature='';
  async function refreshSetup(){if(setupBusy||!$('itSetupList')||$('adminApp')?.classList.contains('hidden'))return;setupBusy=true;try{const data=await rpc('detailnow_code_setup_requests');const rows=Array.isArray(data)?data:[];const signature=JSON.stringify(rows);if(signature===setupSignature)return;setupSignature=signature;const list=$('itSetupList');list.replaceChildren();if(!rows.length){list.textContent='Nenhuma solicitação pendente.';return;}for(const row of rows){const item=document.createElement('div');item.className='invite';const details=document.createElement('div');const name=document.createElement('strong');name.textContent=row.login_code+' · '+(row.workspace||'');const ref=document.createElement('small');ref.textContent='Referência: '+row.ref;details.append(name,ref);const b=document.createElement('button');b.type='button';b.className='btn btn-sm btn-primary';b.textContent=row.approved?'Autorizado':'Autorizar senha';b.disabled=!!row.approved;b.onclick=async()=>{if(!confirm('Você confirmou com o cliente a referência '+row.ref+' exibida na tela dele?'))return;b.disabled=true;try{await authorized();await rpc('detailnow_code_setup_approve',{p_request:row.request_id});setupSignature='';flash('Criação de senha autorizada.');}catch(error){flash(error.message||'Não foi possível autorizar.',true);}finally{b.disabled=false;await refreshSetup();}};item.append(details,b);list.append(item);}}catch(error){$('itSetupList').textContent='Não foi possível consultar solicitações.';setupSignature='';}finally{setupBusy=false;}}
  function normalizeCode(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48);}
- function finish(text) {sessionStorage.setItem('it-admin-notice',text); location.reload();}
+ async function refreshPanel(){if(typeof window.__detailnowAdminRefresh!=='function')throw Error('Painel indisponível.');await window.__detailnowAdminRefresh();await refreshSetup();}
+ async function finish(text){flash(text);try{await refreshPanel();}catch(_){flash(text+' Não foi possível atualizar a lista. Atualize o painel quando necessário.',true);}}
  async function perform(fn) {
   if(working)return;
   working=true;
@@ -69,11 +70,10 @@
     });
    });
   }
-  $('itStaffCompany')?.addEventListener('focus',()=>{loadCompanies().catch(()=>{});});
+
  }
- async function loadCompanies(){
-  await authorized();
-  const {companies=[]} = await rpc('detailnow_admin_overview');
+ async function loadCompanies(){const data=await window.__detailnowAdminRefresh?.();if(data)paintCompanies(data.companies||[]);}
+ function paintCompanies(companies){
   const selector = $('itStaffCompany');if(!selector)return;
   const current=selector.value;
   selector.innerHTML=companies.filter(c=>c.status==='active').map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('') || '<option value="">Nenhuma empresa ativa</option>';
@@ -134,7 +134,7 @@
   }
   try{await rpc('detailnow_admin_delete_company',{p_workspace:id,p_confirm_name:name,p_export_id:backup.exportId,p_confirm_delete:true});}
   catch(error){backup=null;button.textContent='Excluir';button.parentElement?.querySelector('[data-it-cancel]')?.remove();throw Error(error.message||'Exclusão não concluída. Gere um novo backup.');}
-  backup=null;finish('Empresa excluída.');
+  backup=null;await finish('Empresa excluída.');
  }
  document.addEventListener('DOMContentLoaded',()=>{
   install();setupPanel();
@@ -143,8 +143,7 @@
   client=window.__detailnowAdminClient || window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   const notice=sessionStorage.getItem('it-admin-notice');if(notice){sessionStorage.removeItem('it-admin-notice');flash(notice);}
   const rows=$('companyRows');if(rows){new MutationObserver(addDeleteButtons).observe(rows,{childList:true});addDeleteButtons();}
-  loadCompanies().catch(()=>{});refreshSetup();setInterval(refreshSetup,4000);window.addEventListener('focus',refreshSetup);
-  client.auth.onAuthStateChange((event,session)=>{if(session)setTimeout(()=>loadCompanies().catch(()=>{}),150);});
+  document.addEventListener('it-admin-refreshed',event=>paintCompanies(event.detail?.companies||[]));document.addEventListener('it-admin-ready',refreshSetup);refreshSetup();setInterval(()=>{if(!document.hidden)refreshSetup();},4000);window.addEventListener('focus',refreshSetup);
  });
  document.addEventListener('click',event=>{
   if(event.target.closest('button[data-action="status"]')){backup=null;document.querySelectorAll('[data-it-action="delete"]').forEach(b=>b.textContent='Excluir');document.querySelectorAll('[data-it-cancel]').forEach(b=>b.remove());return;}
