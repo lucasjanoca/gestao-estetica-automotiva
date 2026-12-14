@@ -8,6 +8,7 @@
   let source=await unpack(parts.join(''));
   source=source
     .replace('CLOUD.init();','queueMicrotask(()=>CLOUD.init());')
+    .replace('const {data,error}=await this.client.auth.getUser();','const session=await this.client.auth.getSession(); if(!session.data?.session){this.show();return;} const {data,error}=await this.client.auth.getUser();')
     .replace('notice(`Empresa ${match.name} conectada. Dados isolados no Supabase.`);','')
     .replace('<label>E-mail<input name="email" type="email" autocomplete="email" required placeholder="voce@empresa.com"></label>','<label>ID do usuário<input name="email" type="text" autocomplete="username" required placeholder="Digite seu ID"></label>')
     .replace('<p class="auth-help">Ao criar a conta, talvez seja necessário confirmar seu e-mail. Os dados de cada empresa são acessíveis apenas por usuários autorizados.</p>','')
