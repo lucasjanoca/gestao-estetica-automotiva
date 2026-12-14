@@ -44,24 +44,11 @@
    });
  }
  async function refreshStatus(){
-   if(loading){repeat=true;return;}
-   const client=window.__detailnowAdminClient;if(!client)return;
-   loading=true;
-   try{
-     const {data:{user},error:authError}=await client.auth.getUser();
-     if(authError||!user){snapshot=null;return;}
-     const {data:allowed,error:allowedError}=await client.rpc('detailnow_is_platform_admin');
-     if(allowedError||allowed!==true){snapshot=null;return;}
-     const {data,error}=await client.rpc('detailnow_admin_overview');
-     if(error)throw error;const {data:accounts,error:accountError}=await client.rpc('detailnow_code_admin_list');if(accountError)throw accountError;window.__detailnowManagedAccounts=accounts||[];snapshot=data;paint();
-   }catch(error){console.warn('Não foi possível atualizar situação das contas:',error?.message||'erro desconhecido');}
-   finally{loading=false;if(repeat){repeat=false;refreshStatus();}}
+   if(loading||document.hidden||document.getElementById('adminApp')?.classList.contains('hidden')||typeof window.__detailnowAdminRefresh!=='function')return;loading=true;try{await window.__detailnowAdminRefresh();}catch(error){console.warn('Não foi possível atualizar situação das contas:',error?.message||'erro desconhecido');}finally{loading=false;}
  }
  document.addEventListener('DOMContentLoaded',()=>{
-   const companyRows=document.getElementById('companyRows'),members=document.getElementById('members');
-   if(companyRows)new MutationObserver(refreshStatus).observe(companyRows,{childList:true});
-   if(members)new MutationObserver(refreshStatus).observe(members,{childList:true});
-   refreshStatus();
+   document.addEventListener('it-admin-refreshed',event=>{snapshot=event.detail;paint();});
+   setInterval(refreshStatus,30000);
    window.addEventListener('focus',refreshStatus);
    document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStatus();});
  });
