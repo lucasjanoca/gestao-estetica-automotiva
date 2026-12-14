@@ -44,7 +44,7 @@
    });
  }
  async function refreshStatus(){
-   if(loading||document.hidden||document.getElementById('adminApp')?.classList.contains('hidden')||typeof window.__detailnowAdminRefresh!=='function')return;loading=true;try{await window.__detailnowAdminRefresh();}catch(error){console.warn('Não foi possível atualizar situação das contas:',error?.message||'erro desconhecido');}finally{loading=false;}
+   if(loading||document.hidden||window.__detailnowAdminBusy?.()||window.__detailnowAdminOperationPending?.()||document.getElementById('adminApp')?.classList.contains('hidden')||typeof window.__detailnowAdminRefresh!=='function')return;loading=true;try{await window.__detailnowAdminRefresh();}catch(error){console.warn('Não foi possível atualizar situação das contas:',error?.message||'erro desconhecido');}finally{loading=false;}
  }
  document.addEventListener('DOMContentLoaded',()=>{
    document.addEventListener('it-admin-refreshed',event=>{snapshot=event.detail;paint();});
