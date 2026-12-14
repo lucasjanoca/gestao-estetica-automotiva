@@ -63,6 +63,8 @@
   CLOUD.client=adapter();CLOUD.user={id:managed.user_id,email:managed.login_code};CLOUD.isPlatformAdmin=false;
   CLOUD.active=false;CLOUD.workspace=null;CLOUD.workspaces=[];CLOUD.roleByWorkspace={};CLOUD.recovery=!!managed.pending;CLOUD.resetMode=false;CLOUD.blocked=false;db=emptyData();
   if(managed.pending){CLOUD.refreshUI();render();CLOUD.show();return;}
+  const workspace=session.workspace;
+  if(workspace?.id&&workspace.status==='active'&&['owner','editor'].includes(workspace.role)){CLOUD.workspaces=[workspace];CLOUD.roleByWorkspace={[workspace.id]:workspace.role};await CLOUD.selectWorkspace(workspace.id);return;}
   await CLOUD.loadWorkspaces();
  }
  const oldInit=CLOUD.init.bind(CLOUD);
@@ -121,7 +123,7 @@
    const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-outline';cancel.dataset.cloudAction='logout';cancel.textContent='Sair';pw.append(cancel);
   }
  };
- function syncSetupApproval(){const form=root()?.querySelector('#cloudPassword');if(!form||!managed?.pending)return;const status=form.querySelector('.it-setup-status'),button=form.querySelector('button[type="submit"]');if(button)button.disabled=!managed.setup_approved||logging;if(status)status.textContent=managed.setup_approved?'Acesso autorizado.':`Aguardando liberação da InfoTech.io. Referência desta tela: ${managed.setup_ref||'—'}. Você não precisa digitar esse código.`;}
+ function syncSetupApproval(){const form=root()?.querySelector('#cloudPassword');if(!form||!managed?.pending)return;const status=form.querySelector('.it-setup-status'),button=form.querySelector('button[type="submit"]');if(button)button.disabled=!managed.setup_approved||logging;if(status){status.hidden=!!managed.setup_approved;status.style.display=managed.setup_approved?'none':'';status.textContent=managed.setup_approved?'':`Confirmação de segurança necessária para proteger os dados existentes. Referência: ${managed.setup_ref||'—'}.`;}}
  const oldLogin=CLOUD.login.bind(CLOUD);
  CLOUD.login=async function(form){
   if(logging||!form.reportValidity())return;
@@ -130,7 +132,7 @@
   if(code.includes('@')){lastID=input;if(!password){askPassword=true;this.show();return;}this.client=ensureLegacy();logging=true;const end=startButton(form,'Entrando…');try{return await oldLogin(form);}finally{logging=false;end();}}
   if(!/^[a-z0-9][a-z0-9-]{2,47}$/.test(code)){this.show('Informe um usuário válido.');return;}
   lastID=input;
-  // Pending accounts receive only a restricted session; password setup requires an administrator-approved request.
+  // New empty companies may set their password immediately; existing customer data remains protected.
   logging=true;const end=startButton(form,'Entrando…');
   try{const turnstileToken=await window.DetailnowHumanCheck(form);const session=await call('login',{code,password,turnstileToken});if(activation&&!session.pending){try{await call('logout',{token:session.token});}catch(_){}throw Error('Este ID de ativação não está mais válido. Entre com seu usuário e sua senha.');}await activate(session,session.token);}
   catch(error){if(!activation&&!password&&error.status===401){askPassword=true;lastID=input;this.show('');root()?.querySelector('#cloudLogin input[name="password"]')?.focus();}else this.show((error.message||'Falha no acesso.').replace(/Senha temporária expirada/gi,'ID de ativação expirado'));}
@@ -160,7 +162,7 @@
  }
  window.addEventListener('focus',checkSession);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkSession();});
- setInterval(()=>{if(!document.hidden&&managed?.pending)checkSession();},3500);
+ setInterval(()=>{if(!document.hidden&&managed?.pending&&!managed.setup_approved)checkSession();},3500);
  setInterval(()=>{if(!document.hidden&&!managed?.pending)checkSession();},60000);
  const style=document.createElement('style');style.textContent='.it-password-field{display:flex;align-items:center;position:relative;width:100%}.it-password-field input{width:100%;padding-right:82px!important}.it-password-toggle{position:absolute;right:9px;top:50%;transform:translateY(-50%);background:transparent;border:0;color:#8abfff;padding:7px 6px;font-size:12px;font-weight:700;cursor:pointer}.it-password-toggle:focus-visible{outline:2px solid #8abfff;border-radius:5px}.it-login-help{display:block;text-decoration:none!important} .it-login-help{font-size:12px;color:#b5c9df;margin:15px 0 4px;text-align:center}.auth-panel .link-button{margin-top:7px;display:block;text-align:center;width:100%}.auth-panel #cloudPassword label{display:grid;gap:6px}';document.head.append(style);
 })();
