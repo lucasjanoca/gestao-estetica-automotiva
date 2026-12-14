@@ -62,14 +62,13 @@
   managed={...session,token:session.token||token};remember(managed.token);askPassword=false;lastID='';
   CLOUD.client=adapter();CLOUD.user={id:managed.user_id,email:managed.login_code};CLOUD.isPlatformAdmin=false;
   CLOUD.active=false;CLOUD.workspace=null;CLOUD.workspaces=[];CLOUD.roleByWorkspace={};CLOUD.recovery=!!managed.pending;CLOUD.resetMode=false;CLOUD.blocked=false;db=emptyData();
-  CLOUD.refreshUI();render();
-  if(managed.pending){CLOUD.show('Crie sua senha pessoal.');return;}
+  if(managed.pending){CLOUD.refreshUI();render();CLOUD.show();return;}
   await CLOUD.loadWorkspaces();
  }
  const oldInit=CLOUD.init.bind(CLOUD);
  CLOUD.init=async function(){
   const token=readToken();
-  if(token){
+  try{if(token){
    ensureLegacy();
    try{const session=await call('session',{token});await activate(session,token);return;}
    catch(error){
@@ -78,6 +77,7 @@
    }
   }
   await oldInit();legacyClient=this.client;
+  }finally{document.getElementById('itAppBoot')?.remove();}
  };
  function showPassword(input){
   if(!input||input.parentElement?.classList.contains('it-password-field'))return;
@@ -88,6 +88,9 @@
  }
  // A pending session cannot access business data or set a password without approval.
  const activationParts=id=>/^([a-z0-9][a-z0-9-]{2,47})~([0-9a-f]{36})$/i.exec(id.trim());
+ const authLock=CLOUD.lock.bind(CLOUD);
+ CLOUD.lock=function(message){if(!this.blocked&&this.pendingCount===0&&/^(Conectando com o Supabase|Carregando dados desta empresa|Validando seu acesso|Protegendo sua conta)/.test(message||'')&&(logging||root()?.querySelector('#cloudLogin,#cloudPassword')||document.getElementById('itAppBoot')))return;return authLock(message);};
+ function startButton(form,label){const button=form.querySelector('button[type="submit"]');if(!button)return()=>{};const original=button.textContent;button.disabled=true;button.textContent=label;form.setAttribute('aria-busy','true');return()=>{if(button.isConnected){button.disabled=false;button.textContent=original;form.removeAttribute('aria-busy');}};}
  const oldShow=CLOUD.show.bind(CLOUD);
  CLOUD.show=function(message=''){
   if(managed?.pending)this.recovery=true;
@@ -96,6 +99,7 @@
   if(!panel)return;
   const login=panel.querySelector('#cloudLogin');
   if(login){
+   window.DetailnowWarmHumanCheck?.();
    const field=login.elements.email;const label=field.closest('label');
    if(label)label.firstChild.textContent='ID do usuário';
    field.type='text';field.autocomplete='username';field.placeholder='Digite seu ID';field.maxLength=254;field.spellcheck=false;field.autocapitalize='none';
@@ -123,14 +127,14 @@
   if(logging||!form.reportValidity())return;
   const input=form.elements.email.value.trim();const activation=activationParts(input);const code=activation?activation[1].toLowerCase():input.toLowerCase(),password=activation?activation[2].toLowerCase():form.elements.password.value;
   // Compatibility for existing accounts: the same ID field also accepts their old email.
-  if(code.includes('@')){lastID=input;if(!password){askPassword=true;this.show();return;}this.client=ensureLegacy();return oldLogin(form);}
+  if(code.includes('@')){lastID=input;if(!password){askPassword=true;this.show();return;}this.client=ensureLegacy();logging=true;const end=startButton(form,'Entrando…');try{return await oldLogin(form);}finally{logging=false;end();}}
   if(!/^[a-z0-9][a-z0-9-]{2,47}$/.test(code)){this.show('Informe um usuário válido.');return;}
   lastID=input;
   // Pending accounts receive only a restricted session; password setup requires an administrator-approved request.
-  logging=true;
-  try{const turnstileToken=await window.DetailnowHumanCheck(form);this.lock('Validando seu acesso…');const session=await call('login',{code,password,turnstileToken});if(activation&&!session.pending){try{await call('logout',{token:session.token});}catch(_){}throw Error('Este ID de ativação não está mais válido. Entre com seu usuário e sua senha.');}await activate(session,session.token);}
-  catch(error){if(!activation&&!password&&error.status===401){askPassword=true;lastID=input;this.show('Informe sua senha para entrar.');root()?.querySelector('#cloudLogin input[name="password"]')?.focus();}else this.show((error.message||'Falha no acesso.').replace(/Senha temporária expirada/gi,'ID de ativação expirado'));}
-  finally{logging=false;this.unlock();}
+  logging=true;const end=startButton(form,'Entrando…');
+  try{const turnstileToken=await window.DetailnowHumanCheck(form);const session=await call('login',{code,password,turnstileToken});if(activation&&!session.pending){try{await call('logout',{token:session.token});}catch(_){}throw Error('Este ID de ativação não está mais válido. Entre com seu usuário e sua senha.');}await activate(session,session.token);}
+  catch(error){if(!activation&&!password&&error.status===401){askPassword=true;lastID=input;this.show('');root()?.querySelector('#cloudLogin input[name="password"]')?.focus();}else this.show((error.message||'Falha no acesso.').replace(/Senha temporária expirada/gi,'ID de ativação expirado'));}
+  finally{logging=false;end();this.unlock();syncSetupApproval();}
  };
  const oldChange=CLOUD.changePassword.bind(CLOUD);
  CLOUD.changePassword=async function(form){
@@ -140,12 +144,12 @@
   const password=form.elements.password.value;
   if(password!==form.elements.confirmPassword?.value){this.show('As senhas precisam ser iguais.');return;}
   if(Array.from(password).length<6||Array.from(password).length>100){this.show(Array.from(password).length<6?'Escolha uma senha com pelo menos 6 caracteres.':'A senha pode ter até 100 caracteres.');return;}
-  logging=true;this.lock('Protegendo sua conta…');
+  logging=true;const end=startButton(form,'Entrando…');
   try{
    const result=await call('change_password',{token:managed.token,args:{password}});
    await activate(result,result.token);notice('Senha atualizada com sucesso.');
   }catch(error){this.show(error.message||'Não foi possível alterar a senha.');}
-  finally{logging=false;this.unlock();}
+  finally{logging=false;end();this.unlock();syncSetupApproval();}
  };
  async function checkSession(){
   if(checking||logging||!managed?.token)return;
