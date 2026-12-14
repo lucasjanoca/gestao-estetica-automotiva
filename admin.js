@@ -97,7 +97,7 @@
   installActivity();
   if(!window.supabase?.createClient){showLogin('Não foi possível carregar o Supabase. Atualize a página.');return;}
   client=window.supabase.createClient(config.url,config.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  window.__detailnowAdminClient=client;window.__detailnowAdminRefresh=()=>refresh();
+  window.__detailnowAdminClient=client;window.__detailnowAdminRefresh=async(force=false)=>{if(force&&refreshInFlight){try{await refreshInFlight;}catch(_){}}return refresh();};window.__detailnowAdminBusy=()=>busy;
   $('loginForm').addEventListener('submit',event=>{event.preventDefault();if(busy)return;const form=event.target,button=form.querySelector('button[type="submit"]');button.textContent='Entrando…';busy=true;button.disabled=true;(async()=>{try{const {data,error}=await client.auth.signInWithPassword({email:form.elements.email.value.trim(),password:form.elements.password.value});if(error)throw error;await validate(data.user);}catch(error){message(error?.message||'Não foi possível entrar.','error');}finally{busy=false;button.disabled=false;button.textContent='Entrar';}})();});
   try{const {data,error}=await client.auth.getSession();if(error)throw error;if(data?.session)await validate();else showLogin();}catch(error){showLogin(error?.message||'Não foi possível conectar.');}
   $('logout').addEventListener('click',()=>perform(async()=>{const {error}=await client.auth.signOut();if(error)throw error;showLogin();message('Você saiu da conta.','success');}));
