@@ -63,7 +63,7 @@
   CLOUD.client=adapter();CLOUD.user={id:managed.user_id,email:managed.login_code};CLOUD.isPlatformAdmin=false;
   CLOUD.active=false;CLOUD.workspace=null;CLOUD.workspaces=[];CLOUD.roleByWorkspace={};CLOUD.recovery=!!managed.pending;CLOUD.resetMode=false;CLOUD.blocked=false;db=emptyData();
   CLOUD.refreshUI();render();
-  if(managed.pending){CLOUD.show('Por segurança, defina sua senha pessoal antes de acessar o sistema.');return;}
+  if(managed.pending){CLOUD.show('Crie sua própria senha para entrar. Nenhuma senha foi gerada para você.');return;}
   await CLOUD.loadWorkspaces();
  }
  const oldInit=CLOUD.init.bind(CLOUD);
@@ -103,16 +103,17 @@
    panel.querySelectorAll('.google-divider,[data-cloud-action="google"],[data-cloud-action="forgot"],.auth-help,.it-login-help').forEach(el=>el.remove());
    const help=document.createElement('a');help.href='https://www.instagram.com/infotech.io/';help.target='_blank';help.rel='noopener noreferrer';help.className='link-button it-login-help';help.textContent='Esqueci minha senha';login.after(help);
    const password=login.elements.password;const passwordLabel=password.closest('label');showPassword(password);
+   const submit=login.querySelector('button[type="submit"]');
    password.minLength=6;password.maxLength=100;
    field.value=lastID;
-   const sync=()=>{const activation=!!activationParts(field.value);const needs=askPassword&&!activation;password.required=needs;if(passwordLabel)passwordLabel.style.display=needs?'':'none';if(!needs)password.value='';};
+   const sync=()=>{const activation=!!activationParts(field.value);const needs=askPassword&&!activation;password.required=needs;if(submit)submit.textContent=needs?'Entrar':'Continuar';if(passwordLabel)passwordLabel.style.display=needs?'':'none';if(!needs)password.value='';};
    field.addEventListener('input',()=>{if(field.value.trim()!==lastID){askPassword=false;lastID=field.value.trim();}sync();});sync();
    field.placeholder='Digite seu ID';
   }
   const pw=panel.querySelector('#cloudPassword');
   if(pw&&managed?.pending){
-   const password=pw.elements.password;const label=password.closest('label');if(label)label.firstChild.textContent='Escolha sua senha';password.minLength=6;password.maxLength=100;password.placeholder='Pelo menos 6 caracteres';
-   const confirmLabel=document.createElement('label');confirmLabel.textContent='Confirme sua senha';const confirmInput=document.createElement('input');confirmInput.type='password';confirmInput.name='confirmPassword';confirmInput.required=true;confirmInput.autocomplete='new-password';confirmInput.minLength=6;confirmInput.maxLength=100;confirmLabel.append(confirmInput);pw.querySelector('button[type="submit"]').before(confirmLabel);showPassword(password);showPassword(confirmInput);
+   const password=pw.elements.password;const label=password.closest('label');if(label)label.firstChild.textContent='Crie sua senha pessoal';password.autocomplete='new-password';password.minLength=6;password.maxLength=100;password.placeholder='Pelo menos 6 caracteres';
+   const confirmLabel=document.createElement('label');confirmLabel.textContent='Confirme sua senha';const confirmInput=document.createElement('input');confirmInput.type='password';confirmInput.name='confirmPassword';confirmInput.required=true;confirmInput.autocomplete='new-password';confirmInput.minLength=6;confirmInput.maxLength=100;confirmLabel.append(confirmInput);const submit=pw.querySelector('button[type="submit"]');submit.textContent='Salvar minha senha e entrar';submit.before(confirmLabel);showPassword(password);showPassword(confirmInput);
    const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-outline';cancel.dataset.cloudAction='logout';cancel.textContent='Sair';pw.append(cancel);
   }
  };
@@ -127,7 +128,7 @@
   // The server only accepts empty passwords for unclaimed, high-entropy IDs.
   logging=true;
   try{const turnstileToken=await window.DetailnowHumanCheck(form);this.lock('Validando seu acesso…');const session=await call('login',{code,password,turnstileToken});if(activation&&!session.pending){try{await call('logout',{token:session.token});}catch(_){}throw Error('Este ID de ativação não está mais válido. Entre com seu usuário e sua senha.');}await activate(session,session.token);}
-  catch(error){if(!activation&&!password&&error.status===401){askPassword=true;lastID=input;this.show('Informe sua senha para entrar.');root()?.querySelector('#cloudLogin input[name="password"]')?.focus();}else this.show(error.message||'Falha no acesso.');}
+  catch(error){if(!activation&&!password&&error.status===401){askPassword=true;lastID=input;this.show('Informe sua senha para entrar.');root()?.querySelector('#cloudLogin input[name="password"]')?.focus();}else this.show((error.message||'Falha no acesso.').replace(/Senha temporária expirada/gi,'ID de ativação expirado'));}
   finally{logging=false;this.unlock();}
  };
  const oldChange=CLOUD.changePassword.bind(CLOUD);
