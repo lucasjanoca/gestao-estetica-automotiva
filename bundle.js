@@ -1,6 +1,7 @@
 /* InfoTech.io | static loader for compact application build. */
 (async()=>{
- async function text(file){const response=await fetch(file,{cache:'no-store'});if(!response.ok)throw new Error('Arquivo do aplicativo não encontrado: '+file);return response.text()}
+ async function text(file){const response=await fetch(file,{cache:'no-cache',signal:AbortSignal.timeout(15000)});if(!response.ok)throw new Error('Arquivo do aplicativo não encontrado: '+file);return response.text()}
+ function showLoadFailure(message){document.getElementById('itAppBoot')?.remove();const root=document.querySelector('#authRoot');if(!root)return;root.replaceChildren();const status=document.createElement('p');status.setAttribute('role','alert');status.textContent=message;const retry=document.createElement('button');retry.type='button';retry.textContent='Tentar novamente';retry.addEventListener('click',()=>location.reload());root.append(status,retry);}
  async function unpack(base64){const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
  try{
   const extras=Promise.all(['infotech-custom.js','admin-extension.js','infotech-release.js','logo-fix.js','ui-fixes.js','menu-dismiss.js','managed-access.js','company-branding.js','report-chart.js'].map(text));extras.catch(()=>{});
@@ -25,7 +26,7 @@
   const url=URL.createObjectURL(new Blob([[source,...extensions].join('\n;\n')],{type:'text/javascript'}));
   const script=document.createElement('script');script.src=url;
   script.onload=()=>URL.revokeObjectURL(url);
-  script.onerror=()=>{URL.revokeObjectURL(url);document.getElementById('itAppBoot')?.remove();const root=document.querySelector('#authRoot');if(root)root.textContent='Não foi possível abrir o sistema. Atualize a página.';};
+  script.onerror=()=>{URL.revokeObjectURL(url);showLoadFailure('Não foi possível abrir o sistema.');};
   document.head.appendChild(script);
- }catch(error){console.error(error);document.getElementById('itAppBoot')?.remove();const root=document.querySelector('#authRoot');if(root)root.textContent='Erro ao carregar InfoTech.io. Confira sua conexão e atualize a página.'}
+ }catch(error){console.error(error);showLoadFailure('Não foi possível carregar o sistema. Confira sua conexão.')}
 })();
