@@ -27,16 +27,19 @@
   const dialog=document.createElement('dialog');dialog.className='card it-credentials';dialog.setAttribute('aria-label','ID de acesso');
   const heading=document.createElement('h3');heading.textContent=title;
   const activationId=data.login_code;
-  const info=document.createElement('p');info.textContent='Nenhuma senha foi criada pelo sistema. Envie o ID privado abaixo ao usuário. Ele informa somente esse ID na tela de entrada e escolhe sua própria senha. O ID fica válido por 72 horas para definir a senha; depois, é usado junto com a senha pessoal.';
-  const code=document.createElement('p');const codeLabel=document.createElement('small');codeLabel.textContent='ID privado do usuário (não é uma senha)';const codeValue=document.createElement('strong');codeValue.textContent=data.login_code;code.append(codeLabel,codeValue);
+  const info=document.createElement('p');info.textContent='Envie o ID ao cliente. Ele cria a própria senha. Autorize o primeiro acesso no painel após conferir a referência da tela do cliente.';
+  const code=document.createElement('p');const codeLabel=document.createElement('small');codeLabel.textContent='ID do usuário';const codeValue=document.createElement('strong');codeValue.textContent=data.login_code;code.append(codeLabel,codeValue);
   const note=document.createElement('small');note.setAttribute('role','status');
   const actions=document.createElement('div');actions.className='actions';
-  const copy=document.createElement('button');copy.type='button';copy.className='btn btn-primary';copy.textContent='Copiar ID de acesso';
+  const copy=document.createElement('button');copy.type='button';copy.className='btn btn-primary';copy.textContent='Copiar ID';
   copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(activationId);note.textContent='ID copiado.';}catch(_){note.textContent='Selecione e copie os dados manualmente.';}});
   const close=document.createElement('button');close.type='button';close.className='btn';close.textContent='Concluir';close.onclick=()=>{dialog.close();};
   actions.append(copy,close);dialog.append(heading,info,code,note,actions);document.body.append(dialog);
   dialog.addEventListener('close',()=>{dialog.remove();location.reload();},{once:true});dialog.showModal();
  }
+ function setupPanel(){const root=$('itAccess');if(!root||$('itSetupRequests'))return;const el=document.createElement('section');el.id='itSetupRequests';el.className='card';el.style.marginBottom='20px';el.innerHTML='<div class="eyebrow">SEGURANÇA</div><h3>Liberação de senha</h3><p class="it-help">Confira a referência na tela do cliente antes de autorizar. Nunca aprove solicitações desconhecidas.</p><div id="itSetupList" aria-live="polite">Nenhuma solicitação pendente.</div>';root.after(el);}
+ let setupBusy=false,setupSignature='';
+ async function refreshSetup(){if(setupBusy||!$('itSetupList')||$('adminApp')?.classList.contains('hidden'))return;setupBusy=true;try{const data=await rpc('detailnow_code_setup_requests');const rows=Array.isArray(data)?data:[];const signature=JSON.stringify(rows);if(signature===setupSignature)return;setupSignature=signature;const list=$('itSetupList');list.replaceChildren();if(!rows.length){list.textContent='Nenhuma solicitação pendente.';return;}for(const row of rows){const item=document.createElement('div');item.className='invite';const details=document.createElement('div');const name=document.createElement('strong');name.textContent=row.login_code+' · '+(row.workspace||'');const ref=document.createElement('small');ref.textContent='Referência: '+row.ref;details.append(name,ref);const b=document.createElement('button');b.type='button';b.className='btn btn-sm btn-primary';b.textContent=row.approved?'Autorizado':'Autorizar senha';b.disabled=!!row.approved;b.onclick=async()=>{if(!confirm('Você confirmou com o cliente a referência '+row.ref+' exibida na tela dele?'))return;b.disabled=true;try{await authorized();await rpc('detailnow_code_setup_approve',{p_request:row.request_id});setupSignature='';flash('Criação de senha autorizada.');}catch(error){flash(error.message||'Não foi possível autorizar.',true);}finally{b.disabled=false;await refreshSetup();}};item.append(details,b);list.append(item);}}catch(error){$('itSetupList').textContent='Não foi possível consultar solicitações.';setupSignature='';}finally{setupBusy=false;}}
  function normalizeCode(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48);}
  function finish(text) {sessionStorage.setItem('it-admin-notice',text); location.reload();}
  async function perform(fn) {
@@ -93,7 +96,7 @@
   const user_id=button.dataset.user,workspace_id=button.dataset.workspace;
   if(!user_id||!workspace_id)throw Error('Conta inválida.');
   if(button.dataset.managed==='true'){
-   if(!confirm('Liberar a criação de uma nova senha? A senha anterior e as sessões atuais serão invalidadas. Será gerado somente um novo ID privado; o próprio usuário escolherá a senha.'))return;
+   if(!confirm('Redefinir senha? O ID permanece o mesmo. A senha anterior e as sessões serão invalidadas.'))return;
    showCredentials(await managed('admin_reset',{user_id,workspace_id}),'Criação de nova senha liberada');return;
   }
   const code=prompt('Esta conta usa e-mail. Para migrar apenas o acesso à estética, informe o novo usuário. Os dados e a conta dos demais sistemas serão preservados.',button.dataset.suggested||'');
@@ -134,13 +137,13 @@
   backup=null;finish('Empresa excluída.');
  }
  document.addEventListener('DOMContentLoaded',()=>{
-  install();
+  install();setupPanel();
   if(!window.supabase?.createClient)return;
   // Reuse the dashboard's Supabase instance to avoid competing token refreshes and anonymous RPCs.
   client=window.__detailnowAdminClient || window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   const notice=sessionStorage.getItem('it-admin-notice');if(notice){sessionStorage.removeItem('it-admin-notice');flash(notice);}
   const rows=$('companyRows');if(rows){new MutationObserver(addDeleteButtons).observe(rows,{childList:true});addDeleteButtons();}
-  loadCompanies().catch(()=>{});
+  loadCompanies().catch(()=>{});refreshSetup();setInterval(refreshSetup,4000);window.addEventListener('focus',refreshSetup);
   client.auth.onAuthStateChange((event,session)=>{if(session)setTimeout(()=>loadCompanies().catch(()=>{}),150);});
  });
  document.addEventListener('click',event=>{
