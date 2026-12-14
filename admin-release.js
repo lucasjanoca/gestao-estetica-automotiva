@@ -27,11 +27,11 @@
   const dialog=document.createElement('dialog');dialog.className='card it-credentials';dialog.setAttribute('aria-label','ID de acesso');
   const heading=document.createElement('h3');heading.textContent=title;
   const activationId=data.login_code;
-  const info=document.createElement('p');info.textContent='Compartilhe este ID em particular. A pessoa informa apenas o ID e cria sua senha. Nos próximos acessos, usa o mesmo ID e a senha escolhida. Primeiro acesso válido por 72 horas.';
-  const code=document.createElement('p');const codeLabel=document.createElement('small');codeLabel.textContent='ID do usuário';const codeValue=document.createElement('strong');codeValue.textContent=data.login_code;code.append(codeLabel,codeValue);
+  const info=document.createElement('p');info.textContent='Nenhuma senha foi criada pelo sistema. Envie o ID privado abaixo ao usuário. Ele informa somente esse ID na tela de entrada e escolhe sua própria senha. O ID fica válido por 72 horas para definir a senha; depois, é usado junto com a senha pessoal.';
+  const code=document.createElement('p');const codeLabel=document.createElement('small');codeLabel.textContent='ID privado do usuário (não é uma senha)';const codeValue=document.createElement('strong');codeValue.textContent=data.login_code;code.append(codeLabel,codeValue);
   const note=document.createElement('small');note.setAttribute('role','status');
   const actions=document.createElement('div');actions.className='actions';
-  const copy=document.createElement('button');copy.type='button';copy.className='btn btn-primary';copy.textContent='Copiar ID do usuário';
+  const copy=document.createElement('button');copy.type='button';copy.className='btn btn-primary';copy.textContent='Copiar ID de acesso';
   copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(activationId);note.textContent='ID copiado.';}catch(_){note.textContent='Selecione e copie os dados manualmente.';}});
   const close=document.createElement('button');close.type='button';close.className='btn';close.textContent='Concluir';close.onclick=()=>{dialog.close();};
   actions.append(copy,close);dialog.append(heading,info,code,note,actions);document.body.append(dialog);
@@ -93,8 +93,8 @@
   const user_id=button.dataset.user,workspace_id=button.dataset.workspace;
   if(!user_id||!workspace_id)throw Error('Conta inválida.');
   if(button.dataset.managed==='true'){
-   if(!confirm('Redefinir a senha desta conta? Será gerado um novo ID privado e as sessões atuais serão encerradas.'))return;
-   showCredentials(await managed('admin_reset',{user_id,workspace_id}),'Senha redefinida');return;
+   if(!confirm('Liberar a criação de uma nova senha? A senha anterior e as sessões atuais serão invalidadas. Será gerado somente um novo ID privado; o próprio usuário escolherá a senha.'))return;
+   showCredentials(await managed('admin_reset',{user_id,workspace_id}),'Criação de nova senha liberada');return;
   }
   const code=prompt('Esta conta usa e-mail. Para migrar apenas o acesso à estética, informe o novo usuário. Os dados e a conta dos demais sistemas serão preservados.',button.dataset.suggested||'');
   if(code===null)return;
