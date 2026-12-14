@@ -32,6 +32,10 @@ body #authRoot .auth-form .btn-primary{box-shadow:0 5px 18px #1b7cff35}
 body .btn:focus-visible,body .icon-button:focus-visible{outline:2px solid #8bc4ff;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){body .sidebar .nav-list button{transition:none}}
 body #authRoot .auth-title img{width:64px;height:64px;flex-shrink:0;border-radius:15px;object-fit:contain;border:1px solid #365c87;box-shadow:0 5px 18px #0004}
+
+/* InfoTech UX: touch-friendly primary actions */
+@media(pointer:coarse){body .topbar .btn,body #authRoot .auth-form .btn,body .topbar .icon-button{min-height:44px}body .topbar .icon-button{min-width:44px}}
+body button:disabled{cursor:not-allowed}
 </style>
 </head>
 <body>
