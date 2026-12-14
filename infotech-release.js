@@ -44,11 +44,10 @@
    syncServices();render();return r;
  };
  CLOUD.loadWorkspaces=async function(){
-   const admin=await this.client.rpc('detailnow_is_platform_admin');this.isPlatformAdmin=!admin.error&&admin.data===true;
-   const members=await this.client.from('detailnow_memberships').select('workspace_id,role');
+   const [admin,members,workspaces]=await Promise.all([this.client.rpc('detailnow_is_platform_admin'),this.client.from('detailnow_memberships').select('workspace_id,role'),this.client.from('detailnow_workspaces').select('id,name,created_at,status').order('created_at',{ascending:true})]);this.isPlatformAdmin=!admin.error&&admin.data===true;
    if(members.error)throw members.error;
    this.roleByWorkspace=Object.fromEntries((members.data||[]).map(m=>[m.workspace_id,m.role]));
-   const {data,error}=await this.client.from('detailnow_workspaces').select('id,name,created_at,status').order('created_at',{ascending:true});if(error)throw error;
+   const {data,error}=workspaces;if(error)throw error;
    this.workspaces=(data||[]).filter(w=>w.status!=='deleted');const active=this.workspaces.filter(w=>w.status==='active');
    if(!active.length){this.workspace=null;this.active=false;db=emptyData();syncServices();this.refreshUI();render();this.show(this.workspaces.length?'Estabelecimento suspenso. Contate a InfoTech.io.':'Acesso não autorizado. Solicite o cadastro à InfoTech.io.');return}
    let preferred=null;try{preferred=localStorage.getItem('detailnow_workspace_id')}catch(_){ }
